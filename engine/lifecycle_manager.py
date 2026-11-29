@@ -278,3 +278,7 @@ class LifecycleManager:
             # the annals read them) with their story, not their working mind
             agent.lay_to_rest()
             self.forget_with_the_dead()
+            # They leave their faith and government with their death
+            living = {a.id for a in self.sim.world.agents if a.alive}
+            self.sim.religion.person_died(agent.id)
+            self.sim.governance_manager.person_died(agent.id, living.__contains__)

@@ -7,7 +7,7 @@ Every kind comes back in one shape, so one panel shows them all:
 
     {kind, id, icon, title, subtitle, summary,
      facts:    [{label, value, link?}],
-     sections: [{title, text?, chips?, items?: [{text, note?, link?, icon?}],
+     sections: [{title, text?, chips?, items?: [{text, note?, link?, icon?, bar?}],
                  timeline?: [{tick, when, text, links: [link]}]}]}
 
     link = {kind, id, label}
@@ -78,35 +78,65 @@ def _fact(label, value, link_to=None) -> Dict:
 # -- people ------------------------------------------------------------------------
 
 def agent(sim, agent_id: str) -> Optional[Dict]:
+    """A person, told as a viewer wants to read them: who they were and how
+    their life went first (for the dead: when and how they died, at what
+    age), then their family, what presses on them now, who they are, what
+    they know and carry, the people in their life and what they remember."""
     names = _Names(sim)
     a = names.by_id.get(agent_id)
     if a is None:
         return None
     from agents.profiles import agent_story
     from world.knowhow import KNOWHOW
+    from engine.annals import death_words, obituary, life_of
+    from life import homes, family
     story = agent_story(sim, a)
     gov = sim.governance_manager.get_agent_government(a.id)
     faith = sim.religion.get_agent_religion(a.id)
     job = getattr(getattr(a, 'work_life', None), 'job', None)
-    from life import homes
     home = homes.home_of(sim.dynamic_building_system, a)
+    tpy = sim.config.ticks_per_life_year
+    now = sim.world.time.current_tick
+    end = a.death_tick if (not a.alive and a.death_tick is not None) else now
+    born_tick = end - a.ticks_lived if (a.mother_id or a.father_id) else None
+    society = getattr(a, 'society', None)
 
+    # -- at the top: their life in a sentence, and its end ------------------------------
+    life = obituary(sim, a)
     if a.alive:
-        summary = f"{a.name} is {_doing(story['doing'])}."
+        doing = f"{a.name} is {_doing(story['doing'])}."
         if story['set_out']:
-            s = story['set_out']
-            summary += f" They set out {s['hours_ago']} hours ago to {s['action'].replace('_', ' ')}, {s['distance']} tiles to go."
+            so = story['set_out']
+            doing += f" They set out {so['hours_ago']} hours ago to {so['action'].replace('_', ' ')}, {so['distance']} tiles to go."
+        summary = f"{doing} {life}"
+        subtitle = f"{a.age}, {a.life_stage} · generation {getattr(a, 'generation', 1)}"
     else:
-        from engine.annals import death_words
-        summary = f"{a.name} died {death_words(getattr(a, 'death_cause', None))} at {a.age}."
+        died = f"day {end // TICKS_PER_DAY + 1}" if a.death_tick is not None else "a day not kept"
+        summary = f"{a.name} died {death_words(getattr(a, 'death_cause', None))} at {a.age}, on {died}. {life}"
+        subtitle = (f"day {born_tick // TICKS_PER_DAY + 1} – {died}" if born_tick is not None else f"died {died}") \
+            + f" · lived to {a.age} · generation {getattr(a, 'generation', 1)}"
+    if society:
+        subtitle += f" · of the {society}"
 
-    facts = [_fact("Age", f"{a.age}, {a.life_stage}"), _fact("Generation", getattr(a, 'generation', 1))]
-    if getattr(a, 'society', None):
-        facts.append(_fact("People", a.society))          # a world begun from a scenario
-    if a.alive:
-        facts += [_fact("Health", f"{a.health:.0f}"), _fact("Energy", f"{a.energy:.0f}")]
+    facts = []
+    if not a.alive:
+        facts.append(_fact("Died", f"{died}, {death_words(getattr(a, 'death_cause', None))}, at {a.age}"))
+    parents = [p for p in (a.mother_id, a.father_id) if p]
+    if born_tick is not None:
+        facts.append(_fact("Born", f"day {born_tick // TICKS_PER_DAY + 1}, to {' and '.join(names.name(p) for p in parents)}"))
+    else:
+        facts.append(_fact("Born", f"before the world began: {a.age - (end // tpy)} when it did"
+                           + (f", with the {society}" if society else "")))
+    facts.append(_fact("Age", f"{a.age}, {a.life_stage}" + ("" if a.alive else " at death")))
+    if society:
+        facts.append(_fact("People", society))
     if story['partner']:
         facts.append(_fact("Partner", story['partner'], names.person(a.partner_id)))
+    kids = [names.by_id[c] for c in a.children_ids if c in names.by_id]
+    if kids:
+        facts.append(_fact("Children", f"{len(kids)} ({sum(1 for c in kids if c.alive)} living)"))
+    if a.alive:
+        facts += [_fact("Health", f"{a.health:.0f}"), _fact("Energy", f"{a.energy:.0f}")]
     if home is not None:
         facts.append(_fact("Home", getattr(home, 'name', 'a home'), link("building", home.id, home.name)))
     if faith is not None:
@@ -120,70 +150,93 @@ def agent(sim, agent_id: str) -> Optional[Dict]:
     facts.append(_fact("Wealth", f"{a.wealth:.0f}"))
 
     sections = []
-    family = [{"text": names.name(p), "note": "parent", "link": names.person(p)}
-              for p in (a.mother_id, a.father_id) if p and names.person(p)]
-    family += [{"text": names.name(c), "note": "child", "link": names.person(c)}
-               for c in a.children_ids if names.person(c)]
-    if family:
-        sections.append({"title": "Family", "items": family})
+    # -- their life, as the annals kept it ---------------------------------------------------
+    lived = life_of(sim, a.id)
+    if lived:
+        sections.append({"title": "Their life", "timeline": [_annal_line(names, h) for h in lived]})
 
+    # -- family: parents, partners, children, grandchildren, brothers and sisters ---------------
+    def kin(person, note):
+        p = names.person(person.id)
+        age = f"{person.age}" if person.alive else f"died at {person.age}"
+        return {"text": p["label"] if p else person.name, "note": f"{note} · {age}", "link": p}
+    fam = [kin(names.by_id[p], "mother" if p == a.mother_id else "father") for p in parents if p in names.by_id]
+    if a.partner_id and a.partner_id in names.by_id:
+        fam.append(kin(names.by_id[a.partner_id], "partner"))
+    fam += [kin(c, "son" if c.gender.value == "male" else "daughter" if c.gender.value == "female" else "child")
+            for c in kids]
+    grandkids = [names.by_id[g] for c in kids for g in c.children_ids if g in names.by_id]
+    fam += [kin(g, "grandchild") for g in grandkids[:12]]
+    siblings = [o for o in sim.world.agents if o.id != a.id and parents
+                and ((a.mother_id and o.mother_id == a.mother_id) or (a.father_id and o.father_id == a.father_id))]
+    fam += [kin(o, "brother" if o.gender.value == "male" else "sister" if o.gender.value == "female" else "sibling")
+            for o in siblings[:12]]
+    if fam:
+        sections.append({"title": "Family", "items": fam})
+
+    # -- now (the living) ----------------------------------------------------------------------
     if a.alive:
-        needs = sorted(a.needs.needs.items(), key=lambda kv: -kv[1].get_urgency())[:6]
+        needs = sorted(a.needs.needs.items(), key=lambda kv: -kv[1].get_urgency())[:8]
         sections.append({"title": "What presses on them now", "items": [
-            {"text": n.value.replace('_', ' '), "note": f"{_pct(need.level)} unmet"} for n, need in needs]})
+            {"text": n.value.replace('_', ' '), "note": f"{_pct(need.level)} unmet", "bar": round(need.level, 2)}
+            for n, need in needs]})
+        emotions = getattr(a, 'emotions', None)
+        if emotions is not None:
+            felt = sorted(((e.value, o.intensity) for e, o in emotions.emotions.items() if o.intensity > 0.05),
+                          key=lambda kv: -kv[1])[:5]
+            rows = [{"text": "mood", "note": f"{emotions.mood:+.2f} (-1 low, +1 high)", "bar": round((emotions.mood + 1) / 2, 2)},
+                    {"text": "stress", "note": _pct(emotions.stress), "bar": round(emotions.stress, 2)}]
+            rows += [{"text": name.replace('_', ' '), "note": _pct(v), "bar": round(v, 2)} for name, v in felt]
+            sections.append({"title": "How they feel", "items": rows})
 
-    traits = {t: v for t, v in vars(a.personality).items() if isinstance(v, float)}
-    high = sorted(traits.items(), key=lambda kv: -kv[1])[:3]
-    low = sorted(traits.items(), key=lambda kv: kv[1])[:2]
+    # -- who they are, what they know and carry -----------------------------------------------------
+    traits = sorted(((t, v) for t, v in vars(a.personality).items() if isinstance(v, float)), key=lambda kv: -kv[1])
+    orientation = getattr(a, 'orientation', None)
     sections.append({"title": "Who they are", "items":
-                     [{"text": f"very {t.replace('_', ' ')}", "note": _pct(v)} for t, v in high]
-                     + [{"text": f"little {t.replace('_', ' ')}", "note": _pct(v)} for t, v in low]})
-
+                     [{"text": t.replace('_', ' '), "note": _pct(v), "bar": round(v, 2)} for t, v in traits]
+                     + ([{"text": "drawn to", "note": family.ORIENTATION_WORDS.get(orientation, orientation)}]
+                        if orientation else [])})
     known = getattr(a, 'knowhow', None)
     if known is not None:
         sections.append({"title": "Knows how to", "items": [
             {"text": KNOWHOW[k].label, "link": link("knowhow", k, KNOWHOW[k].label)} for k in sorted(known)]
             or [{"text": "only what comes with being human"}]})
-
-    rels = sim.relationship_manager.get_agent_relationships(a.id)
-    rels = sorted(rels, key=lambda r: -r.strength)[:12]
-    if rels:
-        rows = []
-        for r in rels:
-            other = r.agent_b if r.agent_a == a.id else r.agent_a
-            p = names.person(other)
-            if p:
-                rows.append({"text": p["label"], "link": p,
-                             "note": f"{r.relationship_type.value}, {_pct(r.strength)}"})
-        sections.append({"title": "People in their life", "items": rows})
-
+    skills = sorted(((n, s.level) for n, s in a.skills.skills.items()), key=lambda kv: -kv[1])[:8]
+    if skills:
+        sections.append({"title": "Skills", "items": [{"text": n.replace('_', ' '), "note": f"{lvl:.2f}", "bar": round(min(1.0, lvl), 2)}
+                                                      for n, lvl in skills]})
     carrying = {k: v for k, v in sorted(a.inventory.items.items()) if v}
     if carrying:
         from world import items
         sections.append({"title": "Carrying", "chips": True, "items": [
             {"text": items.label(k), "icon": items.icon(k), "note": f"{v:g}", "link": link("item", k, items.label(k))}
             for k, v in sorted(carrying.items(), key=lambda kv: (-kv[1], items.label(kv[0])))]})
-    skills = sorted(((n, s.level) for n, s in a.skills.skills.items()), key=lambda kv: -kv[1])[:6]
-    if skills:
-        sections.append({"title": "Skills", "items": [{"text": n.replace('_', ' '), "note": f"{lvl:.2f}"}
-                                                      for n, lvl in skills]})
+
+    rels = sorted(sim.relationship_manager.get_agent_relationships(a.id), key=lambda r: -r.strength)[:12]
+    rows = []
+    for r in rels:
+        other = r.agent_b if r.agent_a == a.id else r.agent_a
+        p = names.person(other)
+        if p:
+            rows.append({"text": p["label"], "link": p, "note": f"{r.relationship_type.value}, {_pct(r.strength)}",
+                         "bar": round(r.strength, 2)})
+    if rows:
+        sections.append({"title": "People in their life", "items": rows})
+    tracker = getattr(sim, 'achievement_tracker', None)
+    earned = getattr(tracker.agent_achievements.get(a.id), 'achievements', []) if tracker else []
+    if earned:
+        sections.append({"title": "Achievements", "items": [
+            {"text": getattr(x, 'name', str(x)), "note": getattr(x, 'description', '')} for x in earned[:12]]})
     if story['memories']:
         sections.append({"title": "Remembers", "items": [{"text": m['text'], "note": f"day {m['day']}"}
                                                          for m in story['memories']]})
-    # Their life from the annals (engine/annals.py): born, came of age, paired up,
-    # children, what they learned and taught, what they founded, how they died
-    from engine.annals import life_of
-    life = life_of(sim, a.id)
-    if life:
-        sections.append({"title": "Their life", "timeline": [_annal_line(names, h) for h in life]})
     events = sim.event_logger.get_events_involving_agent(a.id, 25)
     if events:
         sections.append({"title": "Lately", "timeline": [_event_line(names, e) for e in reversed(events)]})
 
-    return {"kind": "agent", "id": a.id, "icon": "🧑", "title": a.name,
-            "subtitle": f"{a.age}, {a.life_stage}, generation {getattr(a, 'generation', 1)}"
-                        + ("" if a.alive else " · died"),
-            "summary": summary, "facts": facts, "sections": sections}
+    return {"kind": "agent", "id": a.id, "icon": "🧑" if a.alive else "🕯️", "title": a.name,
+            "subtitle": subtitle, "summary": summary, "facts": facts, "sections": sections,
+            "alive": a.alive}
 
 
 def _annal_line(names, h) -> Dict:
@@ -352,6 +405,9 @@ def _gov_line(names, gm, tick, kind, d) -> Dict:
                        f"{names.name(d.get('leader'))}'s revolt with {d.get('supporters')} supporters failed",
                        [p(d.get('leader'))]),
         'collapsed': (f"It fell: approval had sunk to {_pct(d.get('approval', 0))}", []),
+        'succeeded': (f"{names.name(d.get('after'))} died; {names.name(d.get('who'))} took their place",
+                      [p(d.get('after')), p(d.get('who'))]),
+        'ended': (f"It ended with the death of {names.name(d.get('who'))}, the last of its citizens", [p(d.get('who'))]),
     }
     text, links = texts.get(kind, (kind, []))
     return {"tick": tick, "when": when(tick), "text": text, "links": [l for l in links if l]}
@@ -451,6 +507,7 @@ def _faith_line(names, tick, kind, d) -> Dict:
         'converted': (f"{names.name(d.get('by'))} told {names.name(d.get('who'))} of it, and they took it up",
                       [p(d.get('by')), p(d.get('who'))]),
         'joined': (f"{names.name(d.get('who'))} joined", [p(d.get('who'))]),
+        'died': (f"{names.name(d.get('who'))} died in the faith", [p(d.get('who'))]),
         'lapsed': (f"{names.name(d.get('who'))} drifted away (no practice for days)", [p(d.get('who'))]),
         'temple': (f"{names.name(d.get('by'))} built a temple", [p(d.get('by'))]),
     }

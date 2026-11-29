@@ -846,9 +846,13 @@ class SimulationEngine:
         self.lifecycle_manager._release_land()
         # Worlds saved before the dead were laid to rest kept every dead
         # person's working mind, and every goal anyone had reached
+        living = {a.id for a in self.world.agents if a.alive}
         for agent in self.world.agents:
             if not agent.alive and getattr(agent, 'death_recorded', False):
                 agent.lay_to_rest()
+                # Saved while the dead still led governments and stayed on faiths' rolls
+                self.religion.person_died(agent.id, note=False)
+                self.governance_manager.person_died(agent.id, living.__contains__, note=False)
         self.lifecycle_manager.forget_with_the_dead()
         self.knowledge_system.readable_names()
         self.knowledge_system.merge_copies()

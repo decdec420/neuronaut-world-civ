@@ -1104,6 +1104,13 @@
         .detail-item { background: #0f172a; border-radius: 6px; padding: 7px 10px; margin-bottom: 5px; font-size: 13px; }
         .detail-item-note { font-size: 11px; color: #94a3b8; margin-top: 2px; }
         .detail-item-icon { display: inline-block; width: 22px; font-size: 15px; }
+        .life-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+        .life-legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+        .life-legend b { color: #e2e8f0; margin-right: 4px; font-weight: 400; }
+        .life-tip { position: absolute; z-index: 5; max-width: 260px; white-space: pre-line; background: #0b1220; border: 1px solid #334155;
+                    border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #e2e8f0; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+        .detail-bar { height: 4px; background: #1e293b; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+        .detail-bar > div { height: 100%; background: linear-gradient(90deg, #8b5cf6, #3b82f6); border-radius: 2px; }
         .detail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .detail-chip { display: inline-flex; align-items: center; gap: 5px; background: #111827; border: 1px solid #334155;
                        border-radius: 8px; padding: 4px 9px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
@@ -1409,8 +1416,8 @@
                             </div>
 
                             <!-- Graph Canvas -->
-                            <div style="background: rgba(0,0,0,0.3); border-radius: 8px; padding: 16px; position: relative;">
-                                <canvas id="population-graph" width="800" height="300" style="width: 100%; height: 300px;"></canvas>
+                            <div style="background: #0f172a; border-radius: 8px; padding: 14px; position: relative;">
+                                <div id="population-life-chart"></div>
                             </div>
 
                             <!-- Death Causes Breakdown -->
@@ -6905,7 +6912,7 @@
             }
 
             container.innerHTML = spotlight.map(agent => `
-                <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 2px solid #334155; cursor: pointer;" onclick="openAgentProfile('${agent.id}')">
+                <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 2px solid #334155; cursor: pointer;" ${openAttr('agent', agent.id)}>
                     <div style="font-weight: 700; color: #a78bfa; margin-bottom: 6px;">${agent.name}</div>
                     <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">⚙️ ${agent.current_action}</div>
                     <div style="font-size: 11px; color: #94a3b8;">❤️ ${(agent.health || 100).toFixed(0)}%</div>
@@ -6986,20 +6993,34 @@
         // ============================================
         // POPULATION GRAPH - Track births/deaths over time
         // ============================================
+        let populationPanelAt = 0;
+        async function refreshPopulationPanel() {
+            if (Date.now() - populationPanelAt < 10000) return;
+            populationPanelAt = Date.now();
+            try {
+                const response = await fetch('/annals?days=1');
+                if (!response.ok) return;
+                const a = await response.json();
+                const pop = a.population || [];
+                const today = pop[pop.length - 1] || {};
+                setTextSafe('pop-births', pop.reduce((n, p) => n + (p.born || 0), 0));
+                setTextSafe('pop-deaths', pop.reduce((n, p) => n + (p.died || 0), 0));
+                setTextSafe('pop-births-today', today.born || 0);
+                setTextSafe('pop-deaths-today', today.died || 0);
+                const el = $safe('population-life-chart');
+                if (el) el.liveHTML = lifeChart(pop, a.marks, el.clientWidth);
+            } catch (error) { /* not connected */ }
+        }
         function updatePopulationGraph(data) {
             if (!data.population) return;
 
             const popData = data.population;
 
-            // Update summary stats
-            document.getElementById('pop-current').textContent = popData.current_population || 0;
-            document.getElementById('pop-births').textContent = popData.total_agents_created - popData.current_population;
-            document.getElementById('pop-deaths').textContent = popData.total_deaths || 0;
-            document.getElementById('pop-births-today').textContent = popData.births_today || 0;
-            document.getElementById('pop-deaths-today').textContent = popData.deaths_today || 0;
-
-            // Draw the graph
-            drawPopulationGraph(popData.history || []);
+            // The people alive now; births, deaths and the chart come from the
+            // annals (this showed "births" as everyone created minus the living,
+            // which is the number of the dead: births always equalled deaths)
+            setTextSafe('pop-current', popData.current_population || 0);
+            refreshPopulationPanel();
 
             // Update death causes if any
             if (popData.death_causes && Object.keys(popData.death_causes).length > 0) {
@@ -7026,136 +7047,6 @@
                         `;
                     }).join('');
             }
-        }
-
-        function drawPopulationGraph(history) {
-            const canvas = document.getElementById('population-graph');
-            if (!canvas || !history || history.length === 0) return;
-
-            const ctx = canvas.getContext('2d');
-            const width = canvas.width;
-            const height = canvas.height;
-
-            // Clear canvas
-            ctx.clearRect(0, 0, width, height);
-
-            // If only one data point, show message
-            if (history.length < 2) {
-                ctx.fillStyle = '#64748b';
-                ctx.font = '14px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('Collecting population data...', width / 2, height / 2);
-                return;
-            }
-
-            // Calculate bounds
-            const maxPop = Math.max(...history.map(h => h.alive), 1);
-            const maxDay = Math.max(...history.map(h => h.day), 1);
-            const padding = 40;
-
-            // Draw grid lines
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 1;
-
-            // Horizontal grid lines
-            for (let i = 0; i <= 5; i++) {
-                const y = padding + (height - 2 * padding) * (i / 5);
-                ctx.beginPath();
-                ctx.moveTo(padding, y);
-                ctx.lineTo(width - padding, y);
-                ctx.stroke();
-
-                // Y-axis labels
-                const popValue = Math.round(maxPop * (1 - i / 5));
-                ctx.fillStyle = '#64748b';
-                ctx.font = '10px monospace';
-                ctx.textAlign = 'right';
-                ctx.fillText(popValue, padding - 5, y + 4);
-            }
-
-            // Draw population line
-            ctx.strokeStyle = '#3b82f6';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const y = padding + ((height - 2 * padding) * (1 - point.alive / maxPop));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw births line
-            ctx.strokeStyle = '#10b981';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const births = point.births || 0;
-                const y = padding + ((height - 2 * padding) * (1 - births / Math.max(maxPop / 4, 1)));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw deaths line
-            ctx.strokeStyle = '#ef4444';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const deaths = point.deaths || 0;
-                const y = padding + ((height - 2 * padding) * (1 - deaths / Math.max(maxPop / 4, 1)));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw legend
-            const legendY = height - 10;
-            const legendItems = [
-                { color: '#3b82f6', label: 'Population' },
-                { color: '#10b981', label: 'Births' },
-                { color: '#ef4444', label: 'Deaths' }
-            ];
-
-            let legendX = padding;
-            legendItems.forEach(item => {
-                ctx.fillStyle = item.color;
-                ctx.fillRect(legendX, legendY - 8, 12, 12);
-
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '11px monospace';
-                ctx.textAlign = 'left';
-                ctx.fillText(item.label, legendX + 16, legendY);
-
-                legendX += 100;
-            });
-
-            // X-axis label (Day)
-            ctx.fillStyle = '#64748b';
-            ctx.font = '11px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(`Day ${maxDay}`, width - padding - 20, height - padding + 20);
-            ctx.fillText('Day 1', padding + 20, height - padding + 20);
         }
 
         // ============================================
@@ -7397,7 +7288,10 @@
         animateWorld();
 
         // AGENT PROFILE MODAL FUNCTIONS
-        async function openAgentProfile(agentId) {
+        // One profile: the panel (engine/details.py agent). The old full-profile
+        // window showed the same person a second, different way.
+        function openAgentProfile(agentId) { openDetail('agent', agentId); }
+        async function openAgentProfileWindow(agentId) {
             const modal = document.getElementById('agent-modal');
             modal.classList.add('active');
 
@@ -8359,6 +8253,7 @@
                     <div class="detail-item" ${n >= LIMIT ? `data-more="${idx}" style="display: none;"` : ''}>
                         <div>${it.icon ? `<span class="detail-item-icon">${escHtml(it.icon)}</span>` : ''}${it.link ? detailLink(Object.assign({}, it.link, { label: it.text })) : escHtml(it.text)}</div>
                         ${it.note ? `<div class="detail-item-note">${escHtml(it.note)}</div>` : ''}
+                        ${it.bar != null ? `<div class="detail-bar"><div style="width: ${Math.max(0, Math.min(100, 100 * it.bar))}%;"></div></div>` : ''}
                     </div>`).join('');
             }
             if (lines.length) {
@@ -8388,8 +8283,7 @@
                     <div class="detail-fact-label">${escHtml(f.label)}</div>
                     <div class="detail-fact-value">${f.link ? detailLink(Object.assign({}, f.link, { label: f.value })) : escHtml(f.value)}</div>
                 </div>`).join('');
-            const actions = d.kind === 'agent'
-                ? `<div class="detail-actions"><button onclick="closeDetail(); openAgentProfile('${escHtml(d.id)}')">Full profile: needs, mind, inventory</button></div>` : '';
+            const actions = '';
             $safe('detail-body').innerHTML = `
                 <div class="detail-title" id="detail-title">${escHtml(d.icon || '')} ${escHtml(d.title)}</div>
                 ${d.subtitle ? `<div class="detail-subtitle">${escHtml(d.subtitle)}</div>` : ''}
@@ -8628,7 +8522,10 @@
             </div>`;
         }
         function annalChapter(c) {
-            const links = c.highlights.flatMap(h => annalPeople(h.people));
+            // Every person and thing the chapter names opens
+            const links = c.highlights.flatMap(h => annalPeople(h.people))
+                .concat((c.people || []).map(p => ({ kind: 'agent', id: p.id, label: p.name })))
+                .concat((c.refs || []).map(r => ({ kind: r.kind, id: r.id, label: r.label || r.name || '' })).filter(r => r.label));
             const range = c.from === c.to ? `Day ${c.from}` : `Days ${c.from}–${c.to}`;
             const facts = [
                 c.people_start != null && c.people_end != null ? `${c.people_start} → ${c.people_end} people` : null,
@@ -8637,37 +8534,107 @@
             return `<div style="background: #0f172a; border-radius: 8px; padding: 14px; margin-bottom: 12px;">
                 <div style="font-size: 11px; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.04em;">${escHtml(range)}${c.age ? ' · ' + escHtml(c.age) : ''}</div>
                 <div style="font-size: 16px; font-weight: 700; color: #f8fafc; margin: 4px 0;">${linkifyIn(c.title, links)}</div>
-                <div style="font-size: 12px; color: #94a3b8; margin-bottom: ${c.highlights.length ? '8px' : '0'};">${facts}</div>
-                ${c.highlights.map(h => annalLine(h, true)).join('')}
+                <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">${facts}</div>
+                ${(c.story || []).map(p => `<p style="font-size: 13px; color: #cbd5e1; line-height: 1.6; margin: 0 0 8px;">${linkifyIn(p, links)}</p>`).join('')}
+                ${c.highlights.length ? `<details style="margin-top: 4px;"><summary style="cursor: pointer; color: #93c5fd; font-size: 12px;">The moments, hour by hour (${escHtml(c.highlights.length)})</summary>
+                    <div style="margin-top: 6px;">${c.highlights.map(h => annalLine(h, true)).join('')}</div></details>` : ''}
             </div>`;
         }
-        function populationChart(pop) {
+        // ===== THE VILLAGE OVER TIME: one chart, used by the Chronicle and the
+        // Population panel. People alive each day (line), the born (up) and the
+        // dead (down) each day below it on the same days, and the moments that
+        // explain the turns (firsts, new ages, deadly disasters, faiths). Drawn
+        // at the container's real width so text stays 11px (the old chart was
+        // drawn at 640px and stretched: on a wide screen its labels were huge).
+        // Colours validated for the dark surface (dataviz validate_palette).
+        const LIFE_COLORS = { people: '#3987e5', born: '#199e70', died: '#e0584d' };
+        function niceStep(span, count) {
+            const raw = Math.max(1, span) / Math.max(1, count);
+            const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            return [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw) || raw;
+        }
+        function lifeChart(pop, marks, width) {
             const pts = (pop || []).filter(p => p.people != null);
             if (pts.length < 2) return '<div style="font-size: 12px; color: #64748b;">The chart starts once a second day has been counted.</div>';
-            const W = 640, H = 150, L = 34, R = 10, T = 10, B = 24;
-            const first = pts[0].day, last = pts[pts.length - 1].day;
-            const top = Math.max(...pts.map(p => p.people)) || 1;
-            const x = d => L + (W - L - R) * (last === first ? 0 : (d - first) / (last - first));
-            const y = v => T + (H - T - B) * (1 - v / top);
+            const W = Math.max(320, Math.round(width || 640));
+            const L = 44, R = 14, T = 22, H1 = 150, GAP = 16, H2 = 70, B = 26;
+            const H = T + H1 + GAP + H2 + B;
+            const first = pts[0].day, last = pts[pts.length - 1].day, span = Math.max(1, last - first);
+            const x = d => L + (W - L - R) * (d - first) / span;
+            const pStep = niceStep(Math.max(...pts.map(p => p.people)), 4);
+            const pTop = Math.max(pStep, Math.ceil(Math.max(...pts.map(p => p.people)) / pStep) * pStep);
+            const y = v => T + H1 * (1 - v / pTop);
+            const bdMax = Math.max(1, ...pts.map(p => Math.max(p.born || 0, p.died || 0)));
+            const mid = T + H1 + GAP + H2 / 2;
+            const bd = v => (H2 / 2 - 2) * v / bdMax;
+            const slot = (W - L - R) / Math.max(1, span);
+            const barW = Math.max(1, Math.min(10, slot - 2));
+            const ink = '#94a3b8', grid = '#1e293b';
+            let svg = '';
+            for (let v = 0; v <= pTop; v += pStep) {
+                svg += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${grid}"/>`
+                     + `<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${ink}">${v}</text>`;
+            }
+            const dStep = niceStep(span, Math.max(2, Math.floor((W - L - R) / 90)));
+            for (let d = Math.ceil(first / dStep) * dStep; d <= last; d += dStep) {
+                const anchor = x(d) > W - R - 30 ? 'end' : x(d) < L + 30 ? 'start' : 'middle';
+                svg += `<text x="${x(d).toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" font-size="11" fill="${ink}">day ${d}</text>`;
+            }
+            svg += `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="#334155"/>`
+                 + `<text x="${L - 8}" y="${mid - H2 / 2 + 10}" text-anchor="end" font-size="11" fill="${ink}">${bdMax}</text>`
+                 + `<text x="${L + 4}" y="${mid - H2 / 2 + 10}" font-size="11" fill="${ink}">born that day</text>`
+                 + `<text x="${L - 8}" y="${mid + H2 / 2}" text-anchor="end" font-size="11" fill="${ink}">${bdMax}</text>`
+                 + `<text x="${L + 4}" y="${mid + H2 / 2}" font-size="11" fill="${ink}">died that day</text>`;
             const line = pts.map(p => `${x(p.day).toFixed(1)},${y(p.people).toFixed(1)}`).join(' ');
-            const area = `${x(first).toFixed(1)},${y(0)} ${line} ${x(last).toFixed(1)},${y(0)}`;
-            const step = (W - L - R) / Math.max(1, last - first);
-            const marks = (pop || []).filter(p => p.died >= 3 && p.people != null)
-                .map(p => `<circle cx="${x(p.day).toFixed(1)}" cy="${y(p.people).toFixed(1)}" r="3.5" fill="#ef4444"><title>Day ${p.day}: ${p.died} died</title></circle>`).join('');
-            const hover = (pop || []).filter(p => p.people != null)
-                .map(p => `<rect x="${(x(p.day) - step / 2).toFixed(1)}" y="${T}" width="${Math.max(2, step).toFixed(1)}" height="${H - T - B}" fill="transparent"><title>Day ${p.day}: ${p.people} people · ${p.born} born · ${p.died} died</title></rect>`).join('');
-            return `<svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: auto; display: block;" role="img" aria-label="People alive each day">
-                <line x1="${L}" y1="${y(0)}" x2="${W - R}" y2="${y(0)}" stroke="#334155"/>
-                <line x1="${L}" y1="${y(top)}" x2="${W - R}" y2="${y(top)}" stroke="#1e293b" stroke-dasharray="3 3"/>
-                <text x="${L - 6}" y="${y(top) + 4}" text-anchor="end" font-size="10" fill="#64748b">${top}</text>
-                <text x="${L - 6}" y="${y(0) + 4}" text-anchor="end" font-size="10" fill="#64748b">0</text>
-                <text x="${L}" y="${H - 6}" font-size="10" fill="#64748b">day ${first}</text>
-                <text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="#64748b">day ${last}</text>
-                <polygon points="${area}" fill="rgba(16, 185, 129, 0.15)"/>
-                <polyline points="${line}" fill="none" stroke="#10b981" stroke-width="2"/>
-                ${marks}${hover}
-            </svg>
-            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">People alive at the end of each day; red marks days when three or more died. Hover a day for its numbers.</div>`;
+            svg += `<polygon points="${x(first).toFixed(1)},${y(0)} ${line} ${x(last).toFixed(1)},${y(0)}" fill="${LIFE_COLORS.people}" fill-opacity="0.10"/>`
+                 + `<polyline points="${line}" fill="none" stroke="${LIFE_COLORS.people}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+            const lastPt = pts[pts.length - 1];
+            svg += `<circle cx="${x(lastPt.day).toFixed(1)}" cy="${y(lastPt.people).toFixed(1)}" r="4" fill="${LIFE_COLORS.people}" stroke="#0f172a" stroke-width="2"/>`
+                 + `<text x="${(x(lastPt.day) - 8).toFixed(1)}" y="${(y(lastPt.people) - 9).toFixed(1)}" text-anchor="end" font-size="11" fill="#e2e8f0">${lastPt.people} now</text>`;
+            pts.forEach(p => {
+                const cx = x(p.day) - barW / 2;
+                if (p.born) svg += `<rect x="${cx.toFixed(1)}" y="${(mid - bd(p.born)).toFixed(1)}" width="${barW.toFixed(1)}" height="${bd(p.born).toFixed(1)}" rx="1.5" fill="${LIFE_COLORS.born}"/>`;
+                if (p.died) svg += `<rect x="${cx.toFixed(1)}" y="${mid}" width="${barW.toFixed(1)}" height="${bd(p.died).toFixed(1)}" rx="1.5" fill="${LIFE_COLORS.died}"/>`;
+            });
+            const byDay = {};
+            (marks || []).forEach(m => { (byDay[m.day] = byDay[m.day] || []).push(m); });
+            Object.keys(byDay).forEach(d => {
+                svg += `<path d="M ${x(+d).toFixed(1)} ${T - 14} l 5 5 l -5 5 l -5 -5 z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>`
+                     + `<line x1="${x(+d).toFixed(1)}" x2="${x(+d).toFixed(1)}" y1="${T - 4}" y2="${T + H1}" stroke="#e2e8f0" stroke-opacity="0.12"/>`;
+            });
+            const pop_ = Object.fromEntries(pts.map(p => [p.day, p]));
+            for (let d = first; d <= last; d++) {
+                const p = pop_[d];
+                if (!p) continue;
+                const tip = [`Day ${d}: ${p.people} alive`, `${p.born || 0} born, ${p.died || 0} died`]
+                    .concat((byDay[d] || []).map(m => m.text)).join('\n');
+                svg += `<rect class="life-hit" data-tip="${escHtml(tip)}" data-x="${x(d).toFixed(1)}" x="${(x(d) - slot / 2).toFixed(1)}" y="${T - 16}" width="${Math.max(2, slot).toFixed(1)}" height="${H1 + GAP + H2 + 16}" fill="transparent"/>`;
+            }
+            return `<div class="life-legend"><span><i style="background: ${LIFE_COLORS.people}; height: 2px;"></i>people alive</span><span><i style="background: ${LIFE_COLORS.born};"></i>born that day (up)</span><span><i style="background: ${LIFE_COLORS.died};"></i>died that day (down)</span><span><b>◆</b> a moment that mattered (hover)</span></div>
+                <div class="life-chart" style="position: relative;">
+                    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="People alive each day from day ${first} to day ${last}, with births and deaths each day">${svg}
+                        <line class="life-cross" x1="0" x2="0" y1="${T - 4}" y2="${T + H1 + GAP + H2}" stroke="#e2e8f0" stroke-opacity="0.5" style="display: none;"/></svg>
+                    <div class="life-tip" style="display: none;"></div>
+                </div>`;
+        }
+        // Hover: a crosshair through the day and its numbers, with what happened
+        document.addEventListener('mousemove', (e) => {
+            const hit = e.target.closest && e.target.closest('.life-hit');
+            document.querySelectorAll('.life-chart').forEach(chart => {
+                const tip = chart.querySelector('.life-tip'), cross = chart.querySelector('.life-cross');
+                if (!tip || !cross) return;
+                if (!hit || !chart.contains(hit)) { tip.style.display = 'none'; cross.style.display = 'none'; return; }
+                const cx = +hit.dataset.x;
+                cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.display = '';
+                tip.textContent = hit.dataset.tip;
+                tip.style.display = 'block';
+                const box = chart.getBoundingClientRect();
+                tip.style.left = Math.min(box.width - 260, Math.max(0, e.clientX - box.left + 12)) + 'px';
+                tip.style.top = Math.max(0, e.clientY - box.top - 10) + 'px';
+            });
+        });
+        function populationChart(pop, marks) {
+            return lifeChart(pop, marks, ($safe('annals-population') || {}).clientWidth);
         }
         function annalsNow(data) {
             const e = data.now || {};
@@ -8719,7 +8686,7 @@
                 latestTick = data.tick;
                 renderSince(data);
                 $safe('annals-now').liveHTML = annalsNow(data);
-                $safe('annals-population').liveHTML = populationChart(data.population);
+                $safe('annals-population').liveHTML = populationChart(data.population, data.marks);
                 const chapters = (data.chapters || []).slice().reverse();
                 $safe('annals-chapters').liveHTML = chapters.length ? chapters.map(annalChapter).join('') : emptyNote('The first hour is still going');
                 const days = data.days || [];

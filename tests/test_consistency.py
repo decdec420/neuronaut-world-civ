@@ -48,3 +48,27 @@ def test_faults_a_viewer_would_spot_are_found():
     faults = family_faults(sim)
     assert any("has lived" in f for f in faults)
     assert any("died before" in f and "born" in f for f in faults)
+
+
+def test_the_dead_leave_their_faith_and_government_which_pass_on_or_end():
+    from test_capabilities import act, befriend
+    sim, roles = make_world()
+    a, b, c, d = roles["actor"], roles["partner"], roles["sick"], roles["neighbour"]
+    a.personality.aggression = 0.1
+    act(sim, a, "govern")
+    gm = sim.governance_manager
+    gov = gm.get_agent_government(a.id)
+    befriend(sim, b, a)
+    gm.agent_joins_government(b.id, gov.id)
+    act(sim, c, "worship")
+    faith = sim.religion.get_agent_religion(c.id)
+    a.alive, a.death_cause = False, "old age"
+    c.alive, c.death_cause = False, "old age"
+    sim.lifecycle_manager.handle_deaths()
+    assert a.id not in gov.citizens and gov.leader_id == b.id and gov.active   # passed on to the living
+    assert c.id not in faith.followers
+    assert any(kind == 'died' for _, kind, _ in faith.history)
+    b.alive, b.death_cause = False, "old age"
+    sim.lifecycle_manager.handle_deaths()
+    assert not gov.active                                                    # nobody alive left in it
+    del d
