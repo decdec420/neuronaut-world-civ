@@ -105,6 +105,7 @@ open and doesn't. CI runs both (5-day audit) on every push.
 | Histories | governments, faiths keep `history` (`note()` in `world/governance.py`, `world/religion.py`); know-how keeps `ledger.log`; read back as sentences in `engine/details.py` |
 | Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`, `GET /annals/people` (everyone who has lived), `GET /village` (the landing page: the village now and its latest); a person's "Their life" in `engine/details.py` |
 | Starting and stopping | `api/server.py` `_start_world` (RESUME: carry on the newest playable save) and `_save_on_stop` |
+| Things people carry | `world/items.py`: `label` (readable names: "heat_water" is "heated water"), `icon`, `uses` (each through a real action); `GET /items` (names and pictures for the page), `GET /details/item/{name}` |
 
 ## Gotchas (each one caused real bugs)
 
@@ -169,6 +170,17 @@ open and doesn't. CI runs both (5-day audit) on every push.
 - **Flavour randomness stays off the world's dice.** Naming a role uses
   `_NameDice` (seeded by agent and action) so it doesn't move every number;
   do the same for any new cosmetic randomness.
+- **What grows with time must stay small.** A world runs for months (the
+  server does hundreds of sim days a real day). The living may keep working
+  state (it is bounded by how many are alive); the dead keep their story
+  (`Agent.lay_to_rest` at death: the 6 memories their panel shows, not 250
+  plus their last look at the world); a count, not a list, for what is only
+  counted; caps on logs nothing reads back. Loops that look around at
+  others each tick use `world.living()`, not `world.agents` (everyone who
+  ever lived). Measure with `python3 scripts/world_audit.py --days 100`.
+- **Item names are for the code; show `items.label(name)`** (and
+  `itemLabel`/`itemIcon` on the page). Never `name.replace('_', ' ')`:
+  experiments make names like `mixture_of_heat_water_and_clay`.
 - **Requests that change the world** need the `X-Neuronaut-Control: 1` header
   (and the admin token if `NEURONAUT_ADMIN_TOKEN` is set). In the dashboard use
   `controlFetch()`.
@@ -253,6 +265,13 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
 9. A tick costs ~80 ms of CPU with 30-40 people (profile: the rule brain
    weighing ~65 options per agent is the largest part). Faiths stay small;
    disasters are large; the PDFs in `docs/references/` predate most of this.
+10. **History still grows, slowly** (Round 15). A day-60 dawn world took
+   150 MB in memory, 80 MB after Round 15 (fresh process, same world); what
+   still grows with time is history: experiments made and failed (~10 KB a
+   sim day pickled), art (~5 KB), the annals (~3.5 KB), relationships with
+   the dead, the dead themselves (~14 KB each). That is little per sim day
+   but the server runs hundreds a day; the way to no limit is closed
+   history kept on disk (SQLite, part of Python), read back when opened.
 
 ## How to work
 
