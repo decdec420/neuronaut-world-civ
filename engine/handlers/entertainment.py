@@ -274,6 +274,7 @@ class EntertainmentHandler(ActionHandler):
         target.needs.satisfy_need(NeedType.BELONGING, 0.2)
         agent.needs.satisfy_need(NeedType.MEANING, 0.15)
         target.needs.satisfy_need(NeedType.MEANING, 0.15)
+        agent.needs.satisfy_need(NeedType.RECOGNITION, 0.15)   # someone listened (recognition: world/knowhow.py)
 
         relationship_manager = self.context.get_system('relationship_manager')
         if relationship_manager:

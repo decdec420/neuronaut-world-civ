@@ -174,6 +174,15 @@ def mind(agent) -> float:
     return 0.5 + 0.5 * p.get_trait("openness") + 0.5 * p.get_trait("creativity")
 
 
+# Recognition and growth (engine/psychology.py) had nothing that eased them
+# before know-how and buildings: recognition is acknowledgement by others, so
+# it comes from others learning from you, listening to you or coming when you
+# call them; growth from learning. Round 13 measured both at their top most
+# of the time.
+GROWTH_FROM_LEARNING = 0.3
+RECOGNITION_FOR_A_FIRST = 0.5
+
+
 class KnowHowLedger:
     """Firsts, losses and teaching for one world (sim.knowhow)."""
 
@@ -197,6 +206,14 @@ class KnowHowLedger:
         lost_before = name in self.firsts and name not in self._known_now()
         known.add(name)
         self.counts[how] = self.counts.get(how, 0) + 1
+        # Learning is growth, however it came; and the one who works out what
+        # nobody alive knew is acknowledged by everyone who learns it after
+        from engine.psychology import NeedType
+        needs = getattr(agent, 'needs', None)
+        if needs is not None:
+            needs.satisfy_need(NeedType.GROWTH, GROWTH_FROM_LEARNING)
+            if name not in self.firsts or lost_before:
+                needs.satisfy_need(NeedType.RECOGNITION, RECOGNITION_FOR_A_FIRST)
         log = self.__dict__.setdefault('log', [])
         log.append((tick, name, agent.id, how, teacher.id if teacher is not None else None))
         del log[:-3000]
