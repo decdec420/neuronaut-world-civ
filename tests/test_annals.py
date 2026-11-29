@@ -246,3 +246,17 @@ def test_the_register_endpoint(monkeypatch):
         people = client.get("/annals/people").json()["people"]
         assert len(people) == len(server.simulation.world.agents)
         assert all({"id", "name", "alive", "born_day", "parents"} <= set(p) for p in people)
+
+
+def test_the_village_endpoint_has_the_village_now_and_its_latest(monkeypatch):
+    from fastapi.testclient import TestClient
+    from api import server
+    monkeypatch.setattr(server, "BROADCAST_INTERVAL", 0.05)
+    with TestClient(server.app) as client:
+        server.simulation.paused = True
+        for hour in range(2):
+            server.simulation.annals.observe(server.simulation, _hour_end(hour))
+        body = client.get("/village").json()
+        assert body["now"]["people"] == sum(a.alive for a in server.simulation.world.agents)
+        assert body["recent"][-1]["kind"] == "began"          # newest first, the beginning last
+        assert {"day", "hour", "text", "people"} <= set(body["recent"][0])

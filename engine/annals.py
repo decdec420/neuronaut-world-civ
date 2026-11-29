@@ -913,6 +913,24 @@ def life_of(sim, agent_id: str, limit: int = 60) -> List[Dict]:
     return [_happening_view(h) for h in rows]
 
 
+def village_view(sim, limit: int = 30) -> Dict:
+    """GET /village, for the landing page: the village as it is and what has
+    happened lately (the annals' newest happenings, newest first), cheap
+    enough to ask for every few seconds."""
+    annals = getattr(sim, 'annals', None)
+    recent = []
+    if annals is not None:
+        for day in sorted(annals.days, reverse=True):
+            for h in sorted(annals.days[day]["happenings"], key=lambda h: -h["tick"]):
+                if h["w"] >= 1:
+                    recent.append(h)
+            if len(recent) >= limit:
+                break
+    now = sim.world.time.current_tick
+    return {"tick": now, "day": _day(now), "hour": now // TICKS_PER_HOUR % 24, "now": village_now(sim),
+            "recent": [_happening_view(h) for h in recent[:limit]]}
+
+
 def annals_view(sim, since_day: Optional[int] = None, before_day: Optional[int] = None, days: int = 10) -> Dict:
     """GET /annals: the record for the Chronicle tab. The most recent `days`
     days in full (or those before `before_day`), every day's population,

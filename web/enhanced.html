@@ -1121,7 +1121,7 @@
         <div class="header">
             <div class="header-left">
                 <h1>🧠 Neuronaut World</h1>
-                <p>TRUE Autonomous Civilization Simulator - Stone Age → Space Age</p>
+                <p>An autonomous civilization: every choice here is theirs</p>
             </div>
             <div class="header-right">
                 <div class="stat-pill conn-pill" id="conn-pill">Connecting to the world…</div>
@@ -1130,16 +1130,10 @@
                     <span>Day <strong id="header-day">–</strong></span>
                 </div>
                 <div class="stat-pill">
-                    👥 <strong id="header-agents">–</strong> Agents
-                </div>
-                <div class="stat-pill">
-                    ⚗️ <strong id="header-discoveries">0</strong> Discoveries
+                    👥 <strong id="header-agents">–</strong> People
                 </div>
                 <div class="stat-pill">
                     🏛️ <strong id="header-buildings">0</strong> Buildings
-                </div>
-                <div class="stat-pill">
-                    📚 <strong id="header-libraries">0</strong> Libraries
                 </div>
                 <div class="stat-pill">
                     🚀 <strong id="header-era">Stone Age</strong>
@@ -1209,8 +1203,8 @@
             <div id="away-strip" style="display: none; margin: 0 0 16px 0; background: #0c4a6e; border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 14px; color: #e0f2fe; font-size: 13px;"></div>
             <!-- WORLD VIEW - MISSION CONTROL DASHBOARD -->
             <div class="tab-panel active" id="world-view">
-                <h2 style="margin-bottom: 15px;">🌍 Mission Control - Autonomous Civilization Command Center</h2>
-                <p style="color: #94a3b8; margin-bottom: 20px;">Real-time dashboard inspired by Civilization, RimWorld, and modern game UX design principles.</p>
+                <h2 style="margin-bottom: 15px;">🌍 The Village</h2>
+                <p style="color: #94a3b8; margin-bottom: 20px;">What is happening now. Nobody here is scripted: each person chooses what to do from their own needs, nature, memories and the people around them. Open anyone or anything to see more.</p>
 
                 <!-- CRITICAL METRICS HERO BAR (2025 Dashboard Best Practices) -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 20px; border-radius: 12px; border: 2px solid #334155;">
@@ -1224,46 +1218,22 @@
                         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">📅 Day</div>
                     </div>
                     <div style="text-align: center; border-right: 1px solid #334155; padding: 0 12px;">
-                        <div style="font-size: 36px; font-weight: 700; color: #10b981; line-height: 1;" id="canvas-disc">0</div>
-                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">✨ Discoveries</div>
+                        <div style="font-size: 36px; font-weight: 700; color: #10b981; line-height: 1;" id="canvas-couples">–</div>
+                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">💞 Couples</div>
                     </div>
                     <div style="text-align: center; border-right: 1px solid #334155; padding: 0 12px;">
                         <div style="font-size: 36px; font-weight: 700; color: #f59e0b; line-height: 1;" id="canvas-build">0</div>
                         <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">🏛️ Buildings</div>
                     </div>
                     <div style="text-align: center; padding: 0 12px;">
-                        <div style="font-size: 36px; font-weight: 700; color: #ec4899; line-height: 1;" id="canvas-know">0</div>
-                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">📚 Knowledge</div>
+                        <div style="font-size: 36px; font-weight: 700; color: #ec4899; line-height: 1;" id="canvas-knows">–</div>
+                        <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;">🧠 Things they know how to do</div>
                     </div>
                 </div>
 
-                <!-- LIVE AGENT ACTIVITY STATUS (RimWorld-inspired) -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px;">
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #10b98133 20%); border: 2px solid #10b981; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #10b981;" id="live-experimenting">0</div>
-                        <div style="font-size: 10px; color: #10b981; text-transform: uppercase; letter-spacing: 0.5px;">⚗️ Experimenting</div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #f59e0b33 20%); border: 2px solid #f59e0b; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #f59e0b;" id="live-building">0</div>
-                        <div style="font-size: 10px; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.5px;">🏗️ Building</div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #a78bfa33 20%); border: 2px solid #a78bfa; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #a78bfa;" id="live-teaching">0</div>
-                        <div style="font-size: 10px; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.5px;">👨‍🏫 Teaching</div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #ec489933 20%); border: 2px solid #ec4899; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #ec4899;" id="live-socializing">0</div>
-                        <div style="font-size: 10px; color: #ec4899; text-transform: uppercase; letter-spacing: 0.5px;">💬 Socializing</div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #06b6d433 20%); border: 2px solid #06b6d4; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #06b6d4;" id="live-resting">0</div>
-                        <div style="font-size: 10px; color: #06b6d4; text-transform: uppercase; letter-spacing: 0.5px;">😴 Resting</div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #1e293b 0%, #84cc1633 20%); border: 2px solid #84cc16; border-radius: 8px; padding: 10px; text-align: center;">
-                        <div style="font-size: 24px; font-weight: 700; color: #84cc16;" id="live-exploring">0</div>
-                        <div style="font-size: 10px; color: #84cc16; text-transform: uppercase; letter-spacing: 0.5px;">🗺️ Exploring</div>
-                    </div>
-                </div>
+                <!-- RIGHT NOW: what the living are doing, most common first (updateLiveMetrics) -->
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Right now</div>
+                <div id="live-doing" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px;"></div>
 
                 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
                     <!-- LEFT: CANVAS + AGENT SPOTLIGHT -->
@@ -1276,7 +1246,7 @@
                             <div style="position: absolute; top: 10px; left: 10px; background: rgba(15, 23, 42, 0.95); padding: 16px; border-radius: 8px; font-size: 11px; border: 1px solid #334155;">
                                 <div style="font-weight: 700; color: #a78bfa; margin-bottom: 8px;">🌍 WORLD STATUS</div>
                                 <div style="margin-bottom: 4px;">Tick <strong id="canvas-tick">0</strong></div>
-                                <div style="margin-bottom: 4px;">Era: <strong id="canvas-era-display">Stone Age</strong></div>
+                                <div style="margin-bottom: 4px;">Age: <strong id="canvas-era-display">–</strong></div>
                                 <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #334155;">
                                     <div style="font-weight: 700; color: #10b981; margin-bottom: 4px;"><span id="weather-emoji">☀️</span> <span id="weather-type">Sunny</span></div>
                                     <div style="font-size: 10px; color: #94a3b8;" id="weather-description">Perfect conditions</div>
@@ -1505,12 +1475,12 @@
                         <div style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 12px; border: 2px solid #6366f1; padding: 20px; height: 400px; overflow-y: auto;">
                             <h3 style="margin-bottom: 16px; color: #a78bfa; display: flex; align-items: center; gap: 8px;">
                                 <span>🔥</span>
-                                <span>Live Activity Stream</span>
+                                <span>Latest in the Village</span>
                                 <span style="background: #10b981; color: #fff; padding: 2px 8px; border-radius: 12px; font-size: 10px; margin-left: auto; animation: pulse 2s infinite;">● LIVE</span>
                             </h3>
                             <div id="activity-feed" style="font-size: 11px;">
                                 <div style="color: #64748b; text-align: center; padding: 40px 20px; background: rgba(0,0,0,0.2); border-radius: 8px;">
-                                    Waiting for civilization events...
+                                    Reading the village's latest…
                                 </div>
                             </div>
                         </div>
@@ -1626,8 +1596,8 @@
 
             <!-- AGENTS -->
             <div class="tab-panel" id="agents">
-                <h2 style="margin-bottom: 15px;">👥 Population - Autonomous Agents</h2>
-                <p style="color: #94a3b8; margin-bottom: 20px;">Monitor your civilization's inhabitants. Inspired by RimWorld, The Sims, and Crusader Kings.</p>
+                <h2 style="margin-bottom: 15px;">👥 The People</h2>
+                <p style="color: #94a3b8; margin-bottom: 20px;">Everyone alive now: what they're doing, how they are, and the work they've made their own. Open someone for their whole life.</p>
 
                 <!-- AGENT METRICS BAR -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 15px; border-radius: 12px; border: 2px solid #334155;">
@@ -1816,8 +1786,8 @@
 
             <!-- ARCHITECTURE & INFRASTRUCTURE -->
             <div class="tab-panel" id="buildings">
-                <h2 style="margin-bottom: 15px;">🏛️ Architecture & Infrastructure</h2>
-                <p style="color: #94a3b8; margin-bottom: 20px;">Autonomous construction from agent imagination. Inspired by Anno 1800, Cities Skylines, and Frostpunk.</p>
+                <h2 style="margin-bottom: 15px;">🏛️ Buildings and Works</h2>
+                <p style="color: #94a3b8; margin-bottom: 20px;">What people have built, mended and lost: homes and other buildings, who built them and who lives in them, and the roads, wells and lights they made.</p>
 
                 <!-- BUILDING METRICS BAR -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 15px; border-radius: 12px; border: 2px solid #334155;">
@@ -1968,8 +1938,8 @@
 
             <!-- CONSEQUENCES -->
             <div class="tab-panel" id="consequences">
-                <h2 style="margin-bottom: 15px;">⚠️ Consequence System - Real Stakes!</h2>
-                <p style="color: #94a3b8; margin-bottom: 20px;">Actions have real consequences: death, explosions, bankruptcy, collapse. Track the dramatic unfolding of civilization!</p>
+                <h2 style="margin-bottom: 15px;">⚠️ What Went Wrong</h2>
+                <p style="color: #94a3b8; margin-bottom: 20px;">Fires, injuries, collapses and losses that followed what people did, and whom they fell on.</p>
 
                 <!-- CONSEQUENCES METRICS BAR -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; background: #1e293b; padding: 16px; border-radius: 8px;">
@@ -2003,12 +1973,12 @@
                     </div>
                 </div>
 
-                <!-- MOST DANGEROUS ACTION -->
-                <div style="background: linear-gradient(135deg, #7c2d12 0%, #991b1b 100%); padding: 16px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #dc2626;">
+                <!-- WHAT MOST OFTEN LED TO TROUBLE -->
+                <div style="background: #1e293b; padding: 14px 16px; border-radius: 8px; margin-bottom: 20px; border-left: 3px solid #f59e0b;">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="font-size: 36px;">☠️</div>
+                        <div style="font-size: 24px;">⚠️</div>
                         <div style="flex: 1;">
-                            <div style="font-size: 12px; color: #fca5a5; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Most Dangerous Action</div>
+                            <div style="font-size: 12px; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Most often behind them</div>
                             <div style="font-size: 18px; font-weight: 700; color: white;" id="consequence-dangerous-action">No data yet</div>
                         </div>
                     </div>
@@ -2108,9 +2078,9 @@
 
             <!-- ECONOMY - MONETARY SYSTEM -->
             <div class="tab-panel" id="economy">
-                <h2 style="margin-bottom: 15px;">💰 Economic System - From Barter to Currency</h2>
+                <h2 style="margin-bottom: 15px;">💰 Trade and Wealth</h2>
                 <p style="color: #94a3b8; margin-bottom: 20px;">
-                    Track the evolution of your civilization's monetary system, wealth distribution, and economic progression.
+                    How people exchange what they have. They barter first; money exists only once someone mints it, and nobody is made to.
                 </p>
 
                 <!-- ECONOMIC HEALTH OVERVIEW -->
@@ -2132,6 +2102,8 @@
                         <div style="font-size: 13px; color: rgba(255,255,255,0.9);">Total Trades</div>
                     </div>
                 </div>
+
+                <div id="econ-no-money" style="display: none; margin: -12px 0 24px; padding: 10px 14px; background: #1e293b; border-left: 3px solid #fbbf24; border-radius: 6px; font-size: 13px; color: #cbd5e1;">No money yet: nobody has minted a coin, so wealth counts as 0 and every exchange is a barter of goods for goods.</div>
 
                 <!-- CURRENCY EVOLUTION TRACKER -->
                 <div class="card" style="margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #3b82f6;">
@@ -2290,7 +2262,12 @@
                     <div style="font-size: 12px; color: #64748b; margin-bottom: 8px;">Everything these build on is known; doing the things listed may give someone the idea (or tinkering may).</div>
                     <div id="tech-frontier" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px;"></div>
                 </div>
-                <div style="font-size: 12px; color: #64748b; margin: 0 0 8px;">Below: the materials era, a separate measure from what experiments have produced, which shapes what people try at the bench.</div>
+                <!-- The materials era: a second measure, from what experiments have produced,
+                     which decides what people try at the bench (engine/handlers/knowledge.py).
+                     Folded where the know-how age above is the world's age (a dawn world showed
+                     "Stone Age, 0% to Bronze Age" for good beside "Age of Writing") -->
+                <details id="tech-materials-era" style="margin-top: 8px;">
+                    <summary style="cursor: pointer; color: #94a3b8; font-size: 13px; margin-bottom: 10px;">The bench's own measure: the materials era (what experiments have produced, which shapes what people try next)</summary>
                 <!-- CURRENT ERA BANNER -->
                 <div id="tech-era-banner" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); padding: 24px; border-radius: 12px; margin-bottom: 20px; border: 2px solid #f97316; box-shadow: 0 8px 16px rgba(0,0,0,0.3);">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
@@ -2427,6 +2404,7 @@
                         </div>
                     </div>
                 </div>
+                </details>
             </div>
 
             <!-- EVENTS -->
@@ -2783,7 +2761,7 @@
 
             <!-- SOCIETY TAB: governments, laws, faiths, families, economy, inventions (GET /society) -->
             <div class="tab-panel" id="society">
-                <h2 style="margin-bottom: 15px;">🏘️ Society - What They Built Together</h2>
+                <h2 style="margin-bottom: 15px;">🏘️ Society: What They Built Together</h2>
                 <p style="color: #94a3b8; margin-bottom: 20px;">Governments, laws, faiths, families, money and inventions, as the agents made them.</p>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 15px; border-radius: 12px; border: 2px solid #334155;">
                     <div style="text-align: center;">
@@ -2874,8 +2852,8 @@
 
             <!-- CONFLICTS TAB -->
             <div class="tab-panel" id="conflicts">
-                <h2 style="margin-bottom: 15px;">⚔️ Conflicts & Warfare - Autonomous Disputes</h2>
-                <p style="color: #94a3b8; margin-bottom: 20px;">Wars, disputes, and conflict resolution</p>
+                <h2 style="margin-bottom: 15px;">⚔️ Conflicts</h2>
+                <p style="color: #94a3b8; margin-bottom: 20px;">Fights, feuds and wars, when people choose them. Empty is a valid answer: nobody is made to fight.</p>
 
                 <!-- CONFLICT METRICS -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 15px; border-radius: 12px; border: 2px solid #334155;">
@@ -3212,9 +3190,7 @@
             // Header stats
             $safe('header-day').textContent = data.world?.current_day || 1;
             $safe('header-agents').textContent = data.world?.alive_agents ?? data.agents?.length ?? 0;
-            $safe('header-discoveries').textContent = data.experimentation?.total_discoveries || 0;
             $safe('header-buildings').textContent = data.dynamic_buildings?.completed_buildings || data.buildings?.complete || 0;
-            $safe('header-libraries').textContent = data.knowledge?.total_libraries || 0;
             // At the dawn: the age by what someone alive knows (world/knowhow.py AGES)
             $safe('header-era').textContent = (data.history && data.history.active && data.history.age)
                 || data.tech_progression?.current_era || 'Stone Age';
@@ -3528,7 +3504,7 @@
                     <div class="agent-card-premium" data-agent-id="${agent.id}"
                          data-action="${agent.current_action || 'idle'}"
                          data-health="${health}" data-mood="${agent.mood || 0}"
-                         onclick="openAgentProfile('${agent.id}')"
+                         ${openAttr('agent', agent.id)}
                          style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
                                 border: 2px solid ${statusColor};
                                 border-radius: 12px;
@@ -4955,6 +4931,11 @@
         }
 
         async function fetchTechProgression() {
+            const materials = $safe('tech-materials-era');
+            if (materials && !materials.dataset.decided && statsData.history) {
+                materials.open = !statsData.history.active;
+                materials.dataset.decided = '1';
+            }
             try {
                 fetchTechAge();
                 const [statsResponse, experimentsResponse, agentsResponse] = await Promise.all([
@@ -6245,7 +6226,7 @@
         // The page is read from disk on every load; the server keeps running
         // the code it started with. After a `git pull` without a restart, the
         // old server sends nothing to open (no ids, no /details), so say so.
-        const DASHBOARD_API = 13;          // api/server.py DASHBOARD_API
+        const DASHBOARD_API = 14;          // api/server.py DASHBOARD_API
         let staleDismissed = false;
         function dismissStaleBanner() {
             staleDismissed = true;
@@ -6322,6 +6303,7 @@
                 const resources = worldData.world?.resource_pools?.pools || {};
 
                 document.getElementById('econ-total-wealth').textContent = Math.round(wealth.total_wealth || 0);
+                $safe('econ-no-money').style.display = Math.round(wealth.total_wealth || 0) === 0 ? 'block' : 'none';
                 document.getElementById('econ-avg-wealth').textContent = Math.round(wealth.mean_wealth || 0);
                 document.getElementById('econ-gini').textContent = (wealth.gini_coefficient || 0).toFixed(2);
                 // Exchanges: barter trades between people, plus market sales
@@ -6755,14 +6737,24 @@
             updateDisasterDisplay(data);  // Natural disaster alerts
         }
 
+        // "socialize" -> "Socializing", "gather_food" -> "Gathering food"
+        function doingWords(action) {
+            const ING = { sit: 'sitting', dig: 'digging', chat: 'chatting', plan: 'planning', run: 'running', swim: 'swimming', set: 'setting', see: 'seeing', flee: 'fleeing', be: 'being' };
+            const words = String(action || 'idle').split('_');
+            const v = words[0];
+            const ing = ING[v] || (v.endsWith('ie') ? v.slice(0, -2) + 'ying' : (v.endsWith('e') && !v.endsWith('ee')) ? v.slice(0, -1) + 'ing' : v + 'ing');
+            const text = [ing, ...words.slice(1)].join(' ');
+            return text.charAt(0).toUpperCase() + text.slice(1);
+        }
+        const DOING_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#a78bfa', '#ec4899', '#06b6d4'];
         function updateLiveMetrics(data, actionCounts) {
-            document.getElementById('live-agents').textContent = data.agents.filter(a => a.alive).length;
-            document.getElementById('live-experimenting').textContent = actionCounts['experiment'] || 0;
-            document.getElementById('live-building').textContent = actionCounts['build'] || 0;
-            document.getElementById('live-teaching').textContent = actionCounts['teach'] || 0;
-            document.getElementById('live-socializing').textContent = actionCounts['socialize'] || 0;
-            document.getElementById('live-resting').textContent = actionCounts['rest'] || 0;
-            document.getElementById('live-exploring').textContent = actionCounts['explore'] || 0;
+            setTextSafe('live-agents', data.agents.filter(a => a.alive).length);
+            const top = Object.entries(actionCounts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+            $safe('live-doing').liveHTML = top.map(([action, n], i) => `
+                <div style="background: linear-gradient(135deg, #1e293b 0%, ${DOING_COLORS[i]}33 20%); border: 2px solid ${DOING_COLORS[i]}; border-radius: 8px; padding: 10px; text-align: center;">
+                    <div style="font-size: 24px; font-weight: 700; color: ${DOING_COLORS[i]};">${escHtml(n)}</div>
+                    <div style="font-size: 10px; color: ${DOING_COLORS[i]}; text-transform: uppercase; letter-spacing: 0.5px;">${escHtml(doingWords(action))}</div>
+                </div>`).join('');
         }
 
         function updateCanvasOverlay(data) {
@@ -6771,10 +6763,8 @@
                 'canvas-day': data.world?.current_day || 1,
                 'canvas-tick': data.world?.total_ticks ?? data.world?.current_tick ?? 0,
                 'canvas-pop': data.agents.filter(a => a.alive).length,
-                'canvas-disc': data.experimentation?.total_discoveries || 0,
                 'canvas-build': data.dynamic_buildings?.completed_buildings || 0,
-                'canvas-know': data.knowledge?.total_knowledge || 0,
-                'canvas-era-display': data.tech_progression?.current_era || 'Stone Age'
+                'canvas-era-display': (data.history && data.history.active && data.history.age) || data.tech_progression?.current_era || 'Stone Age'
             };
 
             for (const [id, value] of Object.entries(elements)) {
@@ -7333,11 +7323,28 @@
             }
         }
 
+        // ===== THE VILLAGE NOW (GET /village): the numbers above the map and the latest happenings =====
+        async function fetchVillage() {
+            try {
+                const response = await fetch('/village');
+                if (!response.ok) return;
+                const v = await response.json();
+                const now = v.now || {};
+                setTextSafe('canvas-couples', now.couples ?? '–');
+                setTextSafe('canvas-knows', now.knows ?? '–');
+                if (now.age) setTextSafe('canvas-era-display', now.age);
+                $safe('activity-feed').liveHTML = (v.recent || []).length
+                    ? v.recent.map(h => annalLine(h, true)).join('')
+                    : emptyNote('Nothing written down yet: the first hour is still going');
+            } catch (error) { /* not connected yet */ }
+        }
+        fetchVillage();
+        setInterval(() => { if ($safe('world-view').classList.contains('active')) fetchVillage(); }, 5000);
+
         // Animation loop for canvas
         function animateWorld() {
             if (statsData && statsData.agents) {
                 renderWorld(statsData);
-                checkForNewEvents(statsData);
             }
             canvasAnimationFrame = requestAnimationFrame(animateWorld);
         }

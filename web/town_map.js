@@ -1113,11 +1113,23 @@
             if (T.mouse.inside && Math.abs(T.mouse.x - sx) < Math.max(8 * T.dpr, 7 * T.cam.zoom) &&
                 T.mouse.y < sy + 3 * T.dpr && T.mouse.y > sy - Math.max(hgt, 14 * T.dpr)) T.hover = s.data;
         });
+        // A name that would land on one already drawn is left out (in a crowd
+        // they ran together: "MFelixleMichael"); hover or follow someone to see theirs
+        const placed = [];
+        const free = (x, y, w, h) => !placed.some(r => x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y);
         shown.forEach(s => {
             const [sx, sy, hgt] = s.screen;
             const a = s.data;
             const focus = (T.hover && T.hover.id === a.id) || T.followId === a.id;
-            if (showNames || focus) label(g, a.name, sx, sy + 2 * T.dpr, focus ? '#fde68a' : '#ffffff', 11);
+            if (showNames || focus) {
+                g.font = `600 ${11 * T.dpr}px system-ui, sans-serif`;
+                const w = g.measureText(a.name).width + 4 * T.dpr, h = 14 * T.dpr;
+                const x = sx - w / 2, y = sy + 2 * T.dpr;
+                if (focus || free(x, y, w, h)) {
+                    label(g, a.name, sx, y, focus ? '#fde68a' : '#ffffff', 11);
+                    placed.push({ x, y, w, h });
+                }
+            }
             const said = speakingNow(a.id, now);
             const sleeping = night && a.current_action === 'rest';
             if (said) bubble(g, sx, sy - hgt, said, true);
