@@ -353,7 +353,7 @@ async def broadcast_updates():
 # the old code: it then finds no ids and nothing opens. The page compares this
 # number and code_changed (below) and says to restart. Raise it when the
 # dashboard starts relying on something new from the server.
-DASHBOARD_API = 13
+DASHBOARD_API = 14
 _CODE_DIRS = ("api", "engine", "world", "agents", "economy", "social", "life")
 
 
@@ -600,10 +600,15 @@ async def get_events(limit: int = 50, min_importance: int = 1):
         min_importance=EventImportance(min_importance)
     )
 
-    return {
-        "events": [e.to_dict() for e in events],
-        "total": len(events)
-    }
+    # Each event's people by name (the dead too), for the page to show and open;
+    # it looked names up among the living in the snapshot and showed raw ids
+    names = {a.id: a.name for a in simulation.world.agents}
+    rows = []
+    for e in events:
+        row = e.to_dict()
+        row["people"] = [{"id": i, "name": names[i]} for i in e.agents_involved if i in names]
+        rows.append(row)
+    return {"events": rows, "total": len(events)}
 
 
 @app.get("/consequences")
@@ -831,6 +836,15 @@ async def get_annals(since_day: Optional[int] = None, before_day: Optional[int] 
     return annals_view(simulation, since_day=since_day, before_day=before_day, days=max(1, min(days, 60)))
 
 
+@app.get("/village")
+async def get_village():
+    """The village as it is and its latest happenings (engine/annals.py village_view)."""
+    if not simulation:
+        raise HTTPException(status_code=503, detail="Simulation not running")
+    from engine.annals import village_view
+    return village_view(simulation)
+
+
 @app.get("/annals/people")
 async def get_annals_people():
     """Everyone who has lived, in the order they came (engine/annals.py register)."""
@@ -1049,7 +1063,12 @@ async def get_stories():
     if not simulation:
         raise HTTPException(status_code=503, detail="Simulation not running")
 
-    return simulation.story_feed.to_dict()
+    data = simulation.story_feed.to_dict()
+    # Tellers by name, the dead too (the page looked them up among the living)
+    names = {a.id: a.name for a in simulation.world.agents}
+    for story in data.get('recent_stories', []):
+        story['teller_people'] = [{"id": i, "name": names[i]} for i in story.get('tellers', []) if i in names]
+    return data
 
 
 @app.get("/achievements")

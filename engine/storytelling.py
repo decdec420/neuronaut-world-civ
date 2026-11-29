@@ -435,11 +435,17 @@ _ICONS = {StoryType.WARNING: '⚠️', StoryType.LEGEND: '⚔️', StoryType.SON
 
 
 def _clean(text: str) -> str:
-    """A memory as it would be said aloud: no leading emoji, no trailing tally."""
+    """A memory as it would be said aloud: no leading emoji, no map coordinates,
+    no log tally. (A song went "Esther's gathering at the clearing at (57, 27):
+    6 came: 8 had heard of it. There: Andrew, Dorothy...")"""
+    import re
     text = text.strip()
     while text and not text[0].isalnum():
         text = text[1:].lstrip()
-    return text.rstrip('.')
+    text = re.sub(r"\s*(?:at\s+)?\(\s*-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?\s*\)", "", text)
+    text = re.sub(r"[:.]\s*\d+ had heard of it.*$", "", text)
+    text = re.sub(r"\.\s*There:.*$", "", text)
+    return text.strip().rstrip('.:').strip()
 
 
 def story_from_memory(agent, story_type: 'StoryType', tick: int, ledger=None) -> Optional[Story]:

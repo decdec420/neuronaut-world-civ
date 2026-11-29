@@ -53,7 +53,18 @@ python3 scripts/sim_check.py --verbose        # also shows top actions and top f
 python3 scripts/sim_check.py --llm            # LLM decision path
 python3 scripts/sim_check.py --seeds 8        # for changes to the world itself: 3 seeds is too few
 python3 scripts/sim_check.py --start settlers # the other kind of world (default: WORLD_START, dawn)
+python3 scripts/world_audit.py                # invariants over 20-day worlds: must print AUDIT: PASS
+node scripts/dashboard_check.js http://localhost:8000   # every tab, in Chromium: must print DASHBOARD: PASS
 ```
+
+The world audit checks what a world must hold to be worth watching: needs
+within 0-1, no need stuck at its top (nothing eases it), no action failing
+most of the time it's tried, no tick errors or preventable deaths, tick time
+and memory within budget. The dashboard check opens every tab of a running
+server (start it on a world with history: `python3 scripts/make_world.py
+--days 3`, then the server carries it on) and fails on console errors,
+"undefined/NaN" on screen, stuck "Loading…", or something that promises to
+open and doesn't. CI runs both (5-day audit) on every push.
 
 - `sim_check.py` is reproducible: the same code and seed give the same numbers
   (it pins the hash seed and seeds uuid4), so a difference is your change.
@@ -65,8 +76,9 @@ python3 scripts/sim_check.py --start settlers # the other kind of world (default
 - Run `sim_check.py` before you change anything (baseline) and after every fix.
 - A change is done only when it passes AND you've compared the numbers to the
   baseline (alive, health, buildings, top failures). Say what changed.
-- If you touch `api/` or `web/`, also start the server and load `/app`; check the
-  browser console has no errors and the tick counter / activity stream update.
+- If you touch `api/` or `web/`, also start the server and run
+  `scripts/dashboard_check.js` (it loads `/app`, every tab, checks the console
+  and that the tick moves); look at what you changed yourself too.
 - Never claim something works without running it. Do not write "COMPLETE",
   "A+", "100%" or similar status reports. `docs/archive/` holds ~100 of them,
   and several described systems that were broken. Report measured results,
@@ -91,7 +103,7 @@ python3 scripts/sim_check.py --start settlers # the other kind of world (default
 | Dashboard | `web/enhanced.html` (served at `/app`) |
 | Detail panel (anything opens) | `engine/details.py` → `GET /details/{kind}/{id}`; the drawer in `web/enhanced.html` (`openDetail`) opens any element with `data-kind`/`data-id` |
 | Histories | governments, faiths keep `history` (`note()` in `world/governance.py`, `world/religion.py`); know-how keeps `ledger.log`; read back as sentences in `engine/details.py` |
-| Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`; a person's "Their life" in `engine/details.py` |
+| Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`, `GET /annals/people` (everyone who has lived), `GET /village` (the landing page: the village now and its latest); a person's "Their life" in `engine/details.py` |
 | Starting and stopping | `api/server.py` `_start_world` (RESUME: carry on the newest playable save) and `_save_on_stop` |
 
 ## Gotchas (each one caused real bugs)
@@ -146,6 +158,11 @@ python3 scripts/sim_check.py --start settlers # the other kind of world (default
   reports `code_changed` and `dashboard_api`, and the page shows a banner.
   Raise `DASHBOARD_API` (api/server.py and web/enhanced.html) when the page
   starts needing something new from the server.
+- **Names, not ids, and from the server.** An endpoint that mentions people
+  sends `{id, name}` for each, the dead included; the page never looks
+  names up in the live snapshot (it holds only the living, and
+  `window.statsData` was never set, so Events showed id fragments).
+  `scripts/dashboard_check.js` fails on an id shown where a name belongs.
 - **Panels that refresh use `el.liveHTML = ...`**, which replaces the content
   only when it changed; assigning `innerHTML` every few seconds rebuilt cards
   under the pointer and lost clicks.
