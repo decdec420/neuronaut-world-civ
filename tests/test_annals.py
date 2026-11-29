@@ -188,3 +188,61 @@ def test_land_claimed_and_let_go_is_written_down():
     sim.lifecycle_manager.handle_deaths()
     sim.annals.observe(sim, _hour_end(2))
     assert "land_freed" in _kinds(sim)
+
+
+def test_a_death_carries_the_life_it_ends():
+    sim, roles = make_world()
+    a, b = roles["actor"], roles["partner"]
+    a.partner_id = b.partner_id = None
+    sim.annals.observe(sim, _hour_end(0))
+    a.partner_id, b.partner_id = b.id, a.id
+    _child(sim, b, a, "Fern")
+    sim.annals.observe(sim, _hour_end(1))
+    a.alive, a.death_cause = False, "old age"
+    sim.annals.observe(sim, _hour_end(2))
+    died = next(h for h in sim.annals.days[1]["happenings"] if h["kind"] == "died")
+    life = died["life"]
+    assert life.startswith("One of the first people") and f"loved {b.name}" in life and "Fern" in life
+    from engine.annals import annals_view
+    shown = next(h for h in annals_view(sim)["days"][0]["happenings"] if h["kind"] == "died")
+    assert shown["life"] == life
+
+
+def test_everyone_who_has_lived_is_on_the_register():
+    sim, roles = make_world()
+    a, b, c = roles["actor"], roles["partner"], roles["sick"]
+    sim.annals.observe(sim, _hour_end(0))
+    child = _child(sim, b, a, "Moss")
+    c.alive, c.death_cause, c.death_tick = False, "flood", _hour_end(1) - 1
+    sim.world.time.current_tick = _hour_end(1)
+    sim.annals.observe(sim, _hour_end(1))
+    from engine.annals import register
+    rows = {r["id"]: r for r in register(sim)}
+    assert len(rows) == len(sim.world.agents)
+    assert rows[child.id]["born_day"] == 1 and {p["id"] for p in rows[child.id]["parents"]} == {a.id, b.id}
+    assert rows[c.id]["died_day"] == 1 and rows[c.id]["cause"] == "flood" and not rows[c.id]["alive"]
+    assert rows[a.id]["children"] == 1
+
+
+def test_each_family_has_its_tree_and_words_land_on_their_day():
+    sim, roles = make_world()
+    a, b = roles["actor"], roles["partner"]
+    child = _child(sim, b, a, "Briar")
+    from engine.annals import houses, annals_view
+    house = next(h for h in houses(sim) if h["id"] in (a.id, b.id))
+    assert house["tree"]["children"][0]["id"] == child.id
+    sim.annals.observe(sim, _hour_end(0))
+    sim.chronicle.voice(4, a.name, "We should share the water", about="make_law")
+    day = annals_view(sim)["days"][0]
+    assert day["voices"][0]["text"] == "We should share the water" and day["voices"][0]["id"] == a.id
+
+
+def test_the_register_endpoint(monkeypatch):
+    from fastapi.testclient import TestClient
+    from api import server
+    monkeypatch.setattr(server, "BROADCAST_INTERVAL", 0.05)
+    with TestClient(server.app) as client:
+        server.simulation.paused = True
+        people = client.get("/annals/people").json()["people"]
+        assert len(people) == len(server.simulation.world.agents)
+        assert all({"id", "name", "alive", "born_day", "parents"} <= set(p) for p in people)

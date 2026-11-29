@@ -258,7 +258,9 @@ class Annals:
         if left:
             text += f", leaving {_and(left)}"
         violent = a.death_cause not in (None, 'old age')
-        self.add(now, 'died', text, [a, partner], ref={"kind": "agent", "id": a.id}, weight=4 if violent else 3)
+        h = self.add(now, 'died', text, [a, partner], ref={"kind": "agent", "id": a.id}, weight=4 if violent else 3)
+        if h is not None:
+            h["life"] = obituary(sim, a, self)
 
     def _read_knowhow(self, sim, after: int, fresh) -> None:
         ledger = getattr(sim, 'knowhow', None)
@@ -580,12 +582,66 @@ def village_now(sim, age: Optional[str] = None) -> Dict:
     }
 
 
+def obituary(sim, a, annals=None) -> str:
+    """A life in a few sentences, from what the annals and the world kept of it:
+    where they came from, who they loved, their children, what they worked
+    out first, what they founded or led, the names they were known by."""
+    annals = annals or getattr(sim, 'annals', None)
+    by_id = {x.id: x for x in sim.world.agents}
+    mine = []
+    if annals is not None:
+        for day in sorted(annals.days):
+            for h in annals.days[day]["happenings"]:
+                if any(pid == a.id for pid, _ in h["people"]):
+                    mine.append(h)
+    parts = []
+    parents = [by_id[p].name for p in (a.mother_id, a.father_id) if p and p in by_id]
+    born = next((h for h in mine if h["kind"] == 'born' and h["people"] and h["people"][0][0] == a.id), None)
+    if parents:
+        parts.append(f"Born{' on day ' + str(_day(born['tick'])) if born else ''} to {_and(parents)}")
+    else:
+        parts.append("One of the first people" if getattr(a, 'generation', 1) == 1 else "Came to the village")
+    partners = []
+    for h in mine:
+        if h["kind"] == 'coupled':
+            partners += [n for pid, n in h["people"] if pid != a.id and n not in partners]
+    if partners:
+        parts.append(f"loved {_and(partners)}")
+    children = [by_id[c] for c in getattr(a, 'children_ids', []) if c in by_id]
+    if children:
+        parts.append(f"raised {len(children)} {'child' if len(children) == 1 else 'children'} "
+                     f"({_and([c.name for c in children[:5]])}{' and more' if len(children) > 5 else ''})")
+    firsts = [h["text"].split(" worked out ", 1)[-1].replace(", the first in the world", "")
+              for h in mine if h["kind"] == 'first_knowhow']
+    if firsts:
+        parts.append(f"was the first to work out {_and(firsts)}")
+    founded = [h["text"].split(" founded ", 1)[-1] for h in mine
+               if h["kind"] in ('government', 'faith') and h["people"] and h["people"][0][0] == a.id]
+    if founded:
+        parts.append(f"founded {_and([f.split(',')[0].replace('a faith: ', '') for f in founded])}")
+    led = [h for h in mine if h["kind"] == 'elected' and h["people"] and h["people"][0][0] == a.id and h["w"] >= 3]
+    if led:
+        parts.append(f"won {len(led)} {'election' if len(led) == 1 else 'elections'}")
+    taught = sum(1 for h in mine if h["kind"] == 'taught' and h["people"] and h["people"][0][0] == a.id)
+    if taught:
+        parts.append(f"taught {taught} {'lesson' if taught == 1 else 'lessons'}")
+    names = [h["text"].split(" came to be known as ", 1)[-1] for h in mine if h["kind"] == 'role']
+    if names:
+        parts.append(f"was known as {_and(list(dict.fromkeys(names))[-3:])}")
+    text = parts[0] + (", " + ", ".join(parts[1:-1]) + (" and " if len(parts) > 2 else "") + parts[-1]
+                       if len(parts) > 1 else "")
+    return text.replace(" and and ", " and ") + "."
+
+
 # -- reading ----------------------------------------------------------------------------
 
 def _happening_view(h: Dict) -> Dict:
-    return {"tick": h["tick"], "day": _day(h["tick"]), "hour": h["tick"] // TICKS_PER_HOUR % 24, "kind": h["kind"],
+    view = {"tick": h["tick"], "day": _day(h["tick"]), "hour": h["tick"] // TICKS_PER_HOUR % 24, "kind": h["kind"],
             "weight": h["w"], "text": h["text"], "first": bool(h.get("first")),
             "people": [{"id": i, "name": n} for i, n in h["people"]], "ref": h["ref"]}
+    if h.get("life"):
+        view["life"] = h["life"]
+    return view
 
 
 GROUP_NOUNS = {'coupled': 'couples', 'died': 'deaths', 'government': 'governments founded',
@@ -666,6 +722,27 @@ def _day_view(rec: Dict, pieced_before: Optional[int], people: Optional[int] = N
     return view
 
 
+def _with_lives(sim, views: List[Dict]) -> List[Dict]:
+    """A death written down before obituaries existed gets its life now, when shown."""
+    for v in views:
+        if v["kind"] == 'died' and not v.get("life") and v.get("ref"):
+            a = sim._get_agent_by_id(v["ref"]["id"])
+            if a is not None:
+                v["life"] = obituary(sim, a)
+    return views
+
+
+def _voices_by_day(sim) -> Dict[int, List[Dict]]:
+    """Agents' own words (reflections, reasons for choices; AI minds only), by day."""
+    out: Dict[int, List[Dict]] = {}
+    names = {a.name: a.id for a in sorted(sim.world.agents, key=lambda a: (a.alive, a.id))}
+    for v in getattr(getattr(sim, 'chronicle', None), 'voices', []) or []:
+        out.setdefault(_day(v.tick), []).append({
+            "tick": v.tick, "hour": v.tick // TICKS_PER_HOUR % 24, "name": v.title, "id": names.get(v.title),
+            "text": v.text, "about": v.key})
+    return out
+
+
 def _chapter(days: List[Dict], start: int, end: int, people_of: Dict[int, Optional[int]]) -> Dict:
     happenings = [h for rec in days for h in rec["happenings"]]
     # A first counts a little extra; a disaster counts by how many it killed
@@ -692,6 +769,15 @@ def _chapter(days: List[Dict], start: int, end: int, people_of: Dict[int, Option
     }
 
 
+def _tree(by_id, agent, depth: int = 0) -> Dict:
+    """A person and their descendants, as the dashboard draws family trees."""
+    partner = by_id.get(agent.partner_id) if agent.partner_id else None
+    return {"id": agent.id, "name": agent.name, "age": int(agent.age), "alive": agent.alive,
+            "stage": getattr(agent, 'life_stage', None),
+            "partner": partner.name if partner else None, "partner_id": partner.id if partner else None,
+            "children": [_tree(by_id, by_id[c], depth + 1) for c in agent.children_ids if c in by_id] if depth < 6 else []}
+
+
 def houses(sim, limit: int = 8) -> List[Dict]:
     """Families by founder: everyone descended from each of the first people
     (no parents in the village), the living among them and how many generations."""
@@ -715,7 +801,7 @@ def houses(sim, limit: int = 8) -> List[Dict]:
         out.append({"id": founder.id, "name": founder.name, "alive": founder.alive,
                     "partner": partner.name if partner else None, "partner_id": partner.id if partner else None,
                     "descendants": len(seen), "living": sum(1 for i in seen if by_id[i].alive),
-                    "generations": depth + 1})
+                    "generations": depth + 1, "tree": _tree(by_id, founder)})
     out.sort(key=lambda h: (-h["living"], -h["descendants"], h["name"]))
     return out[:limit]
 
@@ -771,6 +857,35 @@ def lives(sim) -> List[Dict]:
     if born:
         # world.agents keeps the order people came into the world
         person(born[0], "the first child born in the village")
+    return rows
+
+
+def register(sim) -> List[Dict]:
+    """Everyone who has lived, in the order they came: born (the day, when the
+    annals saw it), parents, partner, children, generation, and how it ended."""
+    by_id = {a.id: a for a in sim.world.agents}
+    annals = getattr(sim, 'annals', None)
+    born_day = {}
+    if annals is not None:
+        for day in sorted(annals.days):
+            for h in annals.days[day]["happenings"]:
+                if h["kind"] in ('born', 'arrived') and h["people"]:
+                    born_day.setdefault(h["people"][0][0], _day(h["tick"]))
+    rows = []
+    for a in sim.world.agents:
+        first = not (a.mother_id or a.father_id)
+        died = getattr(a, 'death_tick', None)
+        rows.append({
+            "id": a.id, "name": a.name, "alive": a.alive, "age": int(a.age),
+            "generation": getattr(a, 'generation', 1),
+            "born_day": born_day.get(a.id, 1 if first and getattr(a, 'generation', 1) == 1 else None),
+            "died_day": _day(died) if not a.alive and died is not None else None,
+            "cause": None if a.alive else (a.death_cause or "unknown causes"),
+            "parents": [{"id": p, "name": by_id[p].name} for p in (a.mother_id, a.father_id) if p and p in by_id],
+            "partner": ({"id": a.partner_id, "name": by_id[a.partner_id].name}
+                        if a.partner_id and a.partner_id in by_id else None),
+            "children": len(getattr(a, 'children_ids', []) or []),
+        })
     return rows
 
 
@@ -833,19 +948,24 @@ def annals_view(sim, since_day: Optional[int] = None, before_day: Optional[int] 
 
     shown = [r for r in records if before_day is None or r["day"] < before_day]
     shown = shown[-max(1, min(days, 60)):]
+    voices = _voices_by_day(sim)
     out = {
         "tick": now, "today": today,
         "began": {"tick": annals.started_tick if annals else None, "pieced_before": pieced_before},
         "population": population,
         "chapters": chapters,
-        "days": [_day_view(r, pieced_before, people_of.get(r["day"])) for r in reversed(shown)],
+        "days": [dict(_day_view(r, pieced_before, people_of.get(r["day"])), voices=voices.get(r["day"], []))
+                 for r in reversed(shown)],
         "earliest_day": records[0]["day"] if records else None,
         "now": village_now(sim),
         "houses": houses(sim),
         "lives": lives(sim),
     }
+    for d in out["days"]:
+        _with_lives(sim, d["happenings"])
     if since_day is not None:
         out["since"] = since_view(records, since_day, pieced_before)
+        _with_lives(sim, out["since"]["notable"])
     return out
 
 

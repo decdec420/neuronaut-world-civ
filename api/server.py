@@ -353,7 +353,7 @@ async def broadcast_updates():
 # the old code: it then finds no ids and nothing opens. The page compares this
 # number and code_changed (below) and says to restart. Raise it when the
 # dashboard starts relying on something new from the server.
-DASHBOARD_API = 12
+DASHBOARD_API = 13
 _CODE_DIRS = ("api", "engine", "world", "agents", "economy", "social", "life")
 
 
@@ -829,6 +829,15 @@ async def get_annals(since_day: Optional[int] = None, before_day: Optional[int] 
         raise HTTPException(status_code=503, detail="Simulation not running")
     from engine.annals import annals_view
     return annals_view(simulation, since_day=since_day, before_day=before_day, days=max(1, min(days, 60)))
+
+
+@app.get("/annals/people")
+async def get_annals_people():
+    """Everyone who has lived, in the order they came (engine/annals.py register)."""
+    if not simulation:
+        raise HTTPException(status_code=503, detail="Simulation not running")
+    from engine.annals import register
+    return {"people": register(simulation), "today": simulation.world.time.current_tick // 144 + 1}
 
 
 @app.get("/society")
