@@ -198,6 +198,19 @@ class GovernanceManager:
                     self.hold_election(gov.id, "leader", self.ELECTION_OPEN_FOR, self.now())
         self.political_power.pop(agent_id, None)
 
+    def agent_leaves_for(self, agent_id: str, from_id: str, to_id: str) -> bool:
+        """The last living citizen of a government joins another, and theirs
+        ends (its laws with it). Before, a government whose people had died
+        or gone lingered as a government of one until its last citizen died."""
+        old, new = self.governments.get(from_id), self.governments.get(to_id)
+        if old is None or new is None or from_id == to_id or not new.active:
+            return False
+        old.citizens.discard(agent_id)
+        old.council_ids.discard(agent_id)
+        old.active = False
+        self.note(old, 'merged', who=agent_id, into=to_id)
+        return self.agent_joins_government(agent_id, to_id)
+
     def agent_joins_government(self, agent_id: str, government_id: str) -> bool:
         """Agent joins a government"""
         if government_id not in self.governments:

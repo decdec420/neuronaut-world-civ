@@ -100,7 +100,8 @@ ACTION_INFO = {
     "apply_for_loan": ("economy", "borrow from a bank"),
     "send_caravan": ("economy", "send goods to trade far away"),
     "join_tax_revolt": ("economy", "protest taxes"),
-    "govern": ("politics and land", "found or lead a government"),
+    "govern": ("politics and land", "join the government of someone you like, take part in yours, "
+                                    "or found one (it takes people who like you and would follow)"),
     "make_law": ("politics and land", "propose a law (DETAILS: what it says)"),
     "vote": ("politics and land", "vote on a law or in an election (DETAILS: yes or no)"),
     "claim_territory": ("politics and land", "claim land as yours"),
