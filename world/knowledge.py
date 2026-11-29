@@ -273,7 +273,7 @@ class KnowledgeSystem:
             elif record.knowledge_type == 'cautionary_tale' and name.startswith("Failed: ") and " with " in name:
                 how, _, tried = name[len("Failed: "):].partition(" with ")
                 how = how.split(".")[-1].lower()
-                names = [label(m.strip()) for m in tried.split(",") if m.strip()]
+                names = sorted(label(m.strip()) for m in tried.split(",") if m.strip())
                 record.name = f"Failed: {how} " + (names[0] if len(names) == 1 else
                                                    ", ".join(names[:-1]) + " and " + names[-1])
         self._index = None

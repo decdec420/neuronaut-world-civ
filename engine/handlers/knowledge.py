@@ -421,7 +421,7 @@ class KnowledgeActionHandler(ActionHandler):
             # FAILURE - Record as cautionary tale ("Failed: heat wood and clay";
             # it read "Failed: ExperimentMethod.HEAT with wood, clay")
             how = getattr(method, 'value', method)
-            names = [item_label(m) for m in materials]
+            names = sorted(item_label(m) for m in materials)   # one name whatever the order tried
             tried = (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]) if names else "nothing"
             if knowledge_system:
                 failure_content = {
