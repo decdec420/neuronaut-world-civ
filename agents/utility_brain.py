@@ -459,6 +459,8 @@ class UtilityBrain:
             if family.recently(other.admirers, agent.id, now) and not family.recently(agent.admirers, other.id, now):
                 continue    # courted, no answer yet: it's up to them
             pull = family.attraction(rm, agent, other)
+            if pull < family.MIN_ATTRACTION:
+                continue    # not drawn to them (most often: too far apart in age)
             if family.recently(agent.admirers, other.id, now):
                 pull += ADMIRER_PULL * pull
             people.append(other.id)

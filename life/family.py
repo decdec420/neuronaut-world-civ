@@ -166,15 +166,29 @@ def drawn_to(agent, other) -> bool:
     return same if orientation == "same" else not same
 
 
+# Most couples are close in age: a few years apart, a gap of ten years is
+# uncommon and one of twenty or more rare (about 1 couple in 100). Attraction
+# ignored age, so 94-year-olds courted 26-year-olds as readily as people of
+# their own age (and took the young out of couples who could have children).
+AGE_GAP_SCALE = 10.0          # years: attraction at a gap of g is exp(-(g/10)^2 / 2)
+MIN_ATTRACTION = 0.05         # below this, nobody is courted (a gap of ~22+ years)
+
+
+def age_fit(agent, other) -> float:
+    import math
+    gap = abs(agent.age - other.age)
+    return math.exp(-0.5 * (gap / AGE_GAP_SCALE) ** 2)
+
+
 def attraction(relationships, agent, other) -> float:
     """0-1: how drawn `agent` is to `other`: whether it is drawn to their sex at
-    all, how well they'd get on, its own romantic drive, and how much it
-    already likes them."""
+    all, how well they'd get on, its own romantic drive, how much it already
+    likes them, and how close in age they are."""
     if not drawn_to(agent, other):
         return 0.0
     compatibility = agent.personality.compatibility_with(other.personality)
     value = 0.4 * compatibility + 0.3 * agent.personality.sexuality + 0.3 * max(0.0, liking(relationships, agent, other))
-    return max(0.0, min(1.0, value))
+    return max(0.0, min(1.0, value * age_fit(agent, other)))
 
 
 def partner_of(agent, find_agent) -> Optional[object]:
