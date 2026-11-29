@@ -37,8 +37,10 @@ class GovernanceHandler(ActionHandler):
 
     GOVERN  - take part in governing: an agent outside any government joins
               the one its best-liked acquaintance belongs to, or founds one if
-              it knows nobody in one; a leader exercises leadership; during an
-              open election a citizen stands as a candidate.
+              it knows nobody in one; the last living citizen of a
+              government joins the government of someone it likes (and its
+              own ends); a leader exercises leadership; during an open
+              election a citizen stands as a candidate.
     MAKE_LAW - propose a law in your government (if its rules let you). It
               bans an action: the one named in the parameters/details, or the
               one the proposer has suffered from most.
@@ -57,12 +59,12 @@ class GovernanceHandler(ActionHandler):
             return 0.0
         return -rel.strength if rel.relationship_type.value == 'rivalry' else rel.strength
 
-    def _government_to_join(self, agent):
+    def _government_to_join(self, agent, exclude=None):
         """The government of the person this agent likes best, if any."""
         gm = self.context.get_system('governance_manager')
         best, best_liking = None, 0.0
         for gov in gm.governments.values():
-            if not gov.active:
+            if not gov.active or gov.id == exclude:
                 continue
             for citizen in sorted(gov.citizens):   # ties go the same way every time
                 liking = self._liking(agent.id, citizen)
@@ -153,6 +155,22 @@ class GovernanceHandler(ActionHandler):
                           f"{agent.name} founded {gov.name}, a {gov_type.value}.", tick, [agent.id])
                 return ActionResult(success=True, emotional_impact=0.7, message=f"Founded {gov.name}",
                                     metadata={'government_id': gov.id, 'type': gov_type.value, 'founded': True})
+
+            # The last of its people: join the government of someone liked,
+            # and this one ends, rather than govern nobody
+            living = {a.id for a in self.context.world.living() if a.alive}
+            if not (gov.citizens - {agent.id}) & living:
+                to_join = self._government_to_join(agent, exclude=gov.id)
+                if to_join is not None:
+                    old_name = gov.name
+                    gm.agent_leaves_for(agent.id, gov.id, to_join.id)
+                    agent.needs.satisfy_need(NeedType.BELONGING, 0.3)
+                    self._log(f"{agent.name} left {old_name} for {to_join.name}",
+                              f"{agent.name}, the last of {old_name}, joined {to_join.name}; "
+                              f"{old_name} is no more.", tick, [agent.id])
+                    return ActionResult(success=True, emotional_impact=0.2,
+                                        message=f"Left {old_name}, the last of it, for {to_join.name}",
+                                        metadata={'government_id': to_join.id, 'joined': True, 'left': gov.id})
 
             election = gm.open_election(gov.id)
             if election and agent.id not in election.candidates:

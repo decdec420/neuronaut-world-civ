@@ -343,6 +343,10 @@ class Annals:
                              [heir, gone], ref)
                 elif kind == 'ended':
                     self.add(tick, 'fell', f"{gov.name} ended: its last citizen, {n('who')[1]}, died", [n('who')], ref)
+                elif kind == 'merged':
+                    into = sim.governance_manager.governments.get(d.get('into'))
+                    self.add(tick, 'fell', f"{gov.name} ended: its last citizen, {n('who')[1]}, joined "
+                                           f"{into.name if into else 'another government'}", [n('who')], ref)
                 elif kind == 'taxes':
                     by = n('by')
                     self.add(tick, 'taxes', f"{by[1]} collected {d.get('amount')} coins in taxes for {gov.name}", [by], ref)

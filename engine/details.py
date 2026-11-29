@@ -303,18 +303,20 @@ def government(sim, gov_id: str) -> Optional[Dict]:
     names = _Names(sim)
     kind = g.government_type.value
     laws = [gm.laws[l] for l in g.laws if l in gm.laws]
-    in_force = [l for l in laws if l.active]
+    # A law binds only through a government that stands (laws_binding)
+    in_force = [l for l in laws if l.active and g.active]
     founded = getattr(g, 'founded_tick', None)
     founder = next((d.get('by') for _, k, d in getattr(g, 'history', []) if k == 'founded'), g.leader_id)
 
     facts = [_fact("Form", kind)]
     if g.leader_id:
-        facts.append(_fact("Leader", names.name(g.leader_id), names.person(g.leader_id)))
+        facts.append(_fact("Leader" if g.active else "Last led by", names.name(g.leader_id), names.person(g.leader_id)))
     if founded is not None:
         facts.append(_fact("Founded", f"{day(founded)} by {names.name(founder)}", names.person(founder)))
-    facts += [_fact("Citizens", len(g.citizens)), _fact("Laws in force", len(in_force)),
-              _fact("Approval", _pct(g.approval_rating)), _fact("Stability", _pct(g.stability)),
-              _fact("Treasury", f"{g.treasury:.0f} coins")]
+    facts += [_fact("Citizens", len(g.citizens)), _fact("Laws in force", len(in_force))]
+    if g.active:
+        facts += [_fact("Approval", _pct(g.approval_rating)), _fact("Stability", _pct(g.stability))]
+    facts.append(_fact("Treasury", f"{g.treasury:.0f} coins"))
     taxing = [l for l in in_force if getattr(l, 'tax_policy_id', None)]
     if taxing:
         facts.append(_fact("Tax", "5% of each citizen's wealth, collected by the leader"))
@@ -328,7 +330,7 @@ def government(sim, gov_id: str) -> Optional[Dict]:
     if laws:
         sections.append({"title": f"Laws ({len(in_force)} in force)", "items": [
             {"text": l.name, "link": link("law", l.id, l.name),
-             "note": ("in force" if l.active else "repealed") + f" · {len(l.supporters)} for, "
+             "note": _law_status(l, g) + f" · {len(l.supporters)} for, "
                      f"{len(l.opposers)} against · broken {l.times_broken}×"} for l in laws]})
     elections = [e for e in gm.elections.values() if e.government_id == g.id]
     if elections:
@@ -346,11 +348,18 @@ def government(sim, gov_id: str) -> Optional[Dict]:
                     {"title": "What has happened in it", "text": "This government was founded before "
                      "governments kept a history; what happens from now on is recorded here."})
 
-    status = "" if g.active else " (fallen)"
+    summary = (f"Led by {names.name(g.leader_id)} with {len(g.citizens)} citizens and "
+               f"{len(in_force)} law{'s' if len(in_force) != 1 else ''} in force.")
+    status = ""
+    if not g.active:
+        # How it ended: it fell (approval sank), or its last citizen died or left
+        endings = [(t, k) for t, k, _ in getattr(g, 'history', []) if k in ('collapsed', 'ended', 'merged')]
+        status = " (fallen)" if endings and endings[-1][1] == 'collapsed' else " (ended)"
+        if timeline and endings:
+            summary = timeline[0]["text"] + f", {timeline[0]['when']}."
     return {"kind": "government", "id": g.id, "icon": "🏛️", "title": g.name + status,
             "subtitle": _a(kind).capitalize() + (f" founded on {day(founded)} by {names.name(founder)}" if founded is not None else ""),
-            "summary": f"Led by {names.name(g.leader_id)} with {len(g.citizens)} citizens and "
-                       f"{len(in_force)} law{'s' if len(in_force) != 1 else ''} in force.",
+            "summary": summary,
             "facts": facts, "sections": sections}
 
 
@@ -408,9 +417,22 @@ def _gov_line(names, gm, tick, kind, d) -> Dict:
         'succeeded': (f"{names.name(d.get('after'))} died; {names.name(d.get('who'))} took their place",
                       [p(d.get('after')), p(d.get('who'))]),
         'ended': (f"It ended with the death of {names.name(d.get('who'))}, the last of its citizens", [p(d.get('who'))]),
+        'merged': (f"It ended when {names.name(d.get('who'))}, the last of its citizens, joined "
+                   f"{gm.governments[d['into']].name if d.get('into') in gm.governments else 'another government'}",
+                   [p(d.get('who')), link("government", d.get('into'), gm.governments[d['into']].name)
+                    if d.get('into') in gm.governments else None]),
     }
     text, links = texts.get(kind, (kind, []))
     return {"tick": tick, "when": when(tick), "text": text, "links": [l for l in links if l]}
+
+
+def _law_status(l, gov) -> str:
+    """In force, repealed, or lapsed with the government it belonged to."""
+    if not l.active:
+        return f"repealed on {day(l.repealed_tick)}" if getattr(l, 'repealed_tick', None) is not None else "repealed"
+    if gov is not None and not getattr(gov, 'active', True):
+        return "lapsed: its government ended"
+    return "in force"
 
 
 def law(sim, law_id: str) -> Optional[Dict]:
@@ -432,8 +454,7 @@ def law(sim, law_id: str) -> Optional[Dict]:
     if l.requirement:
         facts.append(_fact("Requires", l.requirement.replace('_', ' ')))
     facts += [_fact("Punishment", l.punishment.replace('_', ' ')),
-              _fact("Status", "in force" if l.active else
-                    f"repealed on {day(l.repealed_tick)}" if getattr(l, 'repealed_tick', None) is not None else "repealed"),
+              _fact("Status", _law_status(l, gov)),
               _fact("Support", f"{len(l.supporters)} for, {len(l.opposers)} against ({_pct(l.get_support_ratio())})"),
               _fact("Broken", f"{l.times_broken} times"), _fact("Enforced", f"{l.times_enforced} times")]
     votes = getattr(l, 'votes', {}) or {}

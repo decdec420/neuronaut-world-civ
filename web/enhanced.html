@@ -5957,7 +5957,7 @@
                         <div style="text-align: center; color: #64748b; padding: 40px 20px;">
                             <div style="font-size: 48px; margin-bottom: 16px;">🏛️</div>
                             <div style="font-size: 18px; margin-bottom: 8px;">No government ${fallen.length ? 'standing' : 'yet'}</div>
-                            <div style="font-size: 14px; color: #94a3b8;">Anyone can found one; nobody has chosen to${fallen.length ? ' since the last one fell' : ''}</div>
+                            <div style="font-size: 14px; color: #94a3b8;">Anyone can found one; nobody has chosen to${fallen.length ? ' since the last one ended' : ''}</div>
                         </div>`;
                 } else {
                     container.liveHTML = governments.map(gov => {
@@ -5980,7 +5980,7 @@
                         </div>`; }).join('');
                 }
                 $safe('governments-fallen').liveHTML = fallen.length === 0 ? '' : `
-                    <h3 style="margin: 18px 0 10px; color: #64748b; font-size: 15px;">Fallen (${fallen.length})</h3>
+                    <h3 style="margin: 18px 0 10px; color: #64748b; font-size: 15px;">Ended (${fallen.length}): fell, or their last citizens died or left</h3>
                     ${fallen.map(gov => `<div class="openable" ${openAttr('government', gov.id)} style="background: #0f172a; border: 1px dashed #475569; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; color: #94a3b8; font-size: 13px;">
                         <span style="color: #cbd5e1; font-weight: 600;">${escHtml(gov.name)}</span> · ${escHtml(gov.type)}${gov.founded_day ? ` · founded day ${escHtml(gov.founded_day)}` : ''} · last led by ${gov.leader ? dlink('agent', gov.leader_id, gov.leader) : 'nobody'}
                         ${(gov.recent || [])[0] ? `<div style="font-size: 12px; margin-top: 4px;">${escHtml(gov.recent[0].when)}: ${linkify(gov.recent[0].text, gov.recent[0].links)}</div>` : ''}</div>`).join('')}`;
