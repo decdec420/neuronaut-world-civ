@@ -53,7 +53,18 @@ python3 scripts/sim_check.py --verbose        # also shows top actions and top f
 python3 scripts/sim_check.py --llm            # LLM decision path
 python3 scripts/sim_check.py --seeds 8        # for changes to the world itself: 3 seeds is too few
 python3 scripts/sim_check.py --start settlers # the other kind of world (default: WORLD_START, dawn)
+python3 scripts/world_audit.py                # invariants over 20-day worlds: must print AUDIT: PASS
+node scripts/dashboard_check.js http://localhost:8000   # every tab, in Chromium: must print DASHBOARD: PASS
 ```
+
+The world audit checks what a world must hold to be worth watching: needs
+within 0-1, no need stuck at its top (nothing eases it), no action failing
+most of the time it's tried, no tick errors or preventable deaths, tick time
+and memory within budget. The dashboard check opens every tab of a running
+server (start it on a world with history: `python3 scripts/make_world.py
+--days 3`, then the server carries it on) and fails on console errors,
+"undefined/NaN" on screen, stuck "Loading…", or something that promises to
+open and doesn't. CI runs both (5-day audit) on every push.
 
 - `sim_check.py` is reproducible: the same code and seed give the same numbers
   (it pins the hash seed and seeds uuid4), so a difference is your change.
@@ -65,8 +76,9 @@ python3 scripts/sim_check.py --start settlers # the other kind of world (default
 - Run `sim_check.py` before you change anything (baseline) and after every fix.
 - A change is done only when it passes AND you've compared the numbers to the
   baseline (alive, health, buildings, top failures). Say what changed.
-- If you touch `api/` or `web/`, also start the server and load `/app`; check the
-  browser console has no errors and the tick counter / activity stream update.
+- If you touch `api/` or `web/`, also start the server and run
+  `scripts/dashboard_check.js` (it loads `/app`, every tab, checks the console
+  and that the tick moves); look at what you changed yourself too.
 - Never claim something works without running it. Do not write "COMPLETE",
   "A+", "100%" or similar status reports. `docs/archive/` holds ~100 of them,
   and several described systems that were broken. Report measured results,
