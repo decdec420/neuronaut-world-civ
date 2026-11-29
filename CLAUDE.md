@@ -201,7 +201,9 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
    person-hours at its top, and how often it is the most urgent).
    Recognition and growth had nothing that eased them (both ~95% at the
    top); since Round 13 lessons that take, stories listened to, guests who
-   come and firsts ease recognition, and learning eases growth.
+   come and firsts ease recognition, and learning eases growth (dawn seed
+   1, 20 days: recognition at its top 94.7% -> 3.8%, growth 95% -> 69%;
+   teaching rose from rare to ~4% of actions in settled villages).
 4. **Resources have no maximum** (`world/simulation.py` Resource.regenerate):
    food tiles grow +0.5 a tick forever; and since water stopped drawing on
    the global pool, droughts no longer affect water (they only lowered that
