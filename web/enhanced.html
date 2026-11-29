@@ -3839,6 +3839,10 @@
         // Global knowledge data for filtering
         let allKnowledgeData = [];
         let currentKnowledgeFilter = 'all';
+        // The records most widely made first, 24 of them until asked for all: a
+        // day-39 world rendered 1,448 records as 151,000 characters of cards
+        const KNOWLEDGE_SHOWN = 24;
+        let knowledgeShowAll = false;
 
         // ===== KNOW-HOW (GET /knowhow) =====
         async function fetchKnowhow() {
@@ -4245,8 +4249,11 @@
                     .replace(/\bCRUSH\b/g, 'Crush');
             };
 
-            // Render knowledge cards
-            container.liveHTML = filteredKnowledge.map(k => {
+            // Render knowledge cards: the most widely made first
+            const sortedKnowledge = filteredKnowledge.slice().sort((a, b) => (b.copies || 1) - (a.copies || 1));
+            const shownKnowledge = knowledgeShowAll ? sortedKnowledge : sortedKnowledge.slice(0, KNOWLEDGE_SHOWN);
+            const moreKnowledge = sortedKnowledge.length - shownKnowledge.length;
+            container.liveHTML = shownKnowledge.map(k => {
                 const type = k.type || 'recipe';
                 const style = typeInfo[type] || typeInfo['recipe'];
 
@@ -4338,7 +4345,9 @@
                         <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, ${style.border}33, transparent); height: 0; transition: height 0.3s;" class="hover-overlay-knowledge"></div>
                     </div>
                 `;
-            }).join('');
+            }).join('') + (moreKnowledge > 0
+                ? `<button onclick="knowledgeShowAll = true; fetchKnowledgeDetails();" style="grid-column: 1/-1; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 10px; border-radius: 8px; cursor: pointer;">Show all ${sortedKnowledge.length} (${moreKnowledge} more, fewer copies each)</button>`
+                : '');
 
             // Add hover effects
             const style = document.createElement('style');
