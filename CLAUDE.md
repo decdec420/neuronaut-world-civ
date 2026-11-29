@@ -191,11 +191,17 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
 3. **Content agents have little to do:** rest is ~40% of actions (night
    sleep is about 30%); much of the day goes to patrol and gatherings.
    **Security sits at its top for most people** in a dawn world before
-   shelters: little eases it, so it climbs to 1.0 and stays (a 30-day dawn
-   world, day 32: 25 of 36 at 1.0, the most pressing need for 18). Round 12
-   kept needs within 0-1 (trespassing pushed security to 1.1) and let the
-   dead's land go, but land claims (radius 15) still cover the village
-   centre. Measure what eases security before changing any of it.
+   shelters: only claiming land, patrol, guard, prayer and hiding ease it,
+   so it climbs to 1.0 and stays (20-day dawn worlds, seeds 1-2: at its top
+   77%/64% of person-hours and the most urgent need 27%/29% of the time;
+   settled villages, with homes: 0%). It is what draws people to claim
+   land (radius 15) over the village centre. Round 12 kept needs within
+   0-1 and let the dead's land go. Measure what eases security before
+   changing it (`python3 scripts/needs_probe.py`: each need's share of
+   person-hours at its top, and how often it is the most urgent).
+   Recognition and growth had nothing that eased them (both ~95% at the
+   top); since Round 13 lessons that take, stories listened to, guests who
+   come and firsts ease recognition, and learning eases growth.
 4. **Resources have no maximum** (`world/simulation.py` Resource.regenerate):
    food tiles grow +0.5 a tick forever; and since water stopped drawing on
    the global pool, droughts no longer affect water (they only lowered that
