@@ -9,6 +9,7 @@ This is part of Phase 4 refactoring to modularize simulation.py.
 """
 
 import random
+from world.items import label as item_label
 import logging
 from typing import Dict
 
@@ -132,6 +133,9 @@ class ActionHandlers:
         )
 
         if success:
+            ledger = getattr(self.sim, 'trades', None)
+            if ledger is not None:
+                ledger.note(current_tick, agent, target_agent, item, quantity, coins=negotiated_price)
             # ===== LEARNING: Both agents learn from this trade! =====
             agent.learn_from_trade(item, negotiated_price, was_buyer=True)
             target_agent.learn_from_trade(item, negotiated_price, was_buyer=False)
@@ -217,15 +221,18 @@ class ActionHandlers:
                 target_agent.inventory.remove_item(item, take)
                 target_agent.inventory.add_item(offered, give)
                 agent.inventory.add_item(item, take)
+                ledger = getattr(self.sim, 'trades', None)
+                if ledger is not None:
+                    ledger.note(current_tick, agent, target_agent, item, take, gave=offered, gave_qty=give)
                 self.sim.relationship_manager.update_relationship(agent.id, target_agent.id, 'trade', positive=True)
                 agent.needs.satisfy_need(NeedType.RESOURCES, 0.2)
                 self.sim.event_logger.log_event(
                     EventCategory.ECONOMIC, EventImportance.MINOR,
                     f"{agent.name} bartered with {target_agent.name}",
-                    f"{agent.name} gave {give} {offered} for {take} {item}.",
+                    f"{agent.name} gave {give} {item_label(offered)} for {take} {item_label(item)}.",
                     current_tick, [agent.id, target_agent.id])
                 return {'success': True, 'emotional_impact': 0.25, 'barter': True,
-                        'message': f'Bartered {give} {offered} for {take} {item}'}
+                        'message': f'Bartered {give} {item_label(offered)} for {take} {item_label(item)}'}
         return {'success': False, 'emotional_impact': -0.05,
                 'message': f'Insufficient funds, and nothing {target_agent.name} would take for {item}'}
 

@@ -267,6 +267,8 @@ class SimulationEngine:
         # Day by day, everything that changed the village (engine/annals.py)
         from engine.annals import Annals
         self.annals = Annals()
+        from economy.trade_ledger import TradeLedger
+        self.trades = TradeLedger()
         self.last_tracked_day = 0
         print("📊 Population tracking enabled - track births/deaths over time!")
 
@@ -859,6 +861,9 @@ class SimulationEngine:
             goals.__dict__.pop('completed_goals', None)
         if not hasattr(self, 'scenario'):
             self.scenario = None
+        if not hasattr(self, 'trades'):
+            from economy.trade_ledger import TradeLedger
+            self.trades = TradeLedger()       # saved before trades were kept: from here on
         if not hasattr(self, 'annals'):
             # Saved before the annals: they piece its past together at their first look
             from engine.annals import Annals

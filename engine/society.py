@@ -45,6 +45,7 @@ def society_snapshot(sim) -> Dict:
         "coins_minted": successes.get("mint_coins", 0),
         "banks": len(banks),
         "richest": [{"id": a.id, "name": a.name, "wealth": round(a.wealth, 1)} for a in richest if a.wealth > 0],
+        "ledger": sim.trades.view(sim) if getattr(sim, 'trades', None) is not None else None,
     }
 
     inventions = [{

@@ -8243,6 +8243,26 @@
                 </div>
             </div>`;
         }
+        // Trades between people (GET /society economy.ledger): barter until
+        // someone mints coins; who gave what to whom, the goods, the traders
+        function tradesHTML(l) {
+            if (!l) return '';
+            if (!l.total) return `<div style="font-size: 12px; color: #64748b; margin-top: 10px;">No trades yet. People trade when they choose to: goods for goods, or coins once someone has minted them.</div>`;
+            const thing = t => t ? `${escHtml(t.qty)} ${escHtml(t.icon)} ${dlink('item', t.item, t.label)}` : '';
+            const row = t => `<div style="display: flex; gap: 8px; font-size: 12px; color: #e2e8f0; padding: 4px 0; border-bottom: 1px solid #1e293b;">
+                    <span style="color: #64748b; min-width: 82px;">day ${escHtml(t.day)}, ${String(t.hour).padStart(2, '0')}:00</span>
+                    <span>${dlink('agent', t.buyer.id, t.buyer.name)} gave ${t.gave ? thing(t.gave) : `${escHtml(t.coins)} coins`} to ${dlink('agent', t.seller.id, t.seller.name)} for ${thing(t.got)}</span></div>`;
+            return `<div style="margin-top: 12px;">
+                <div style="font-size: 13px; color: #e2e8f0; margin-bottom: 6px;"><strong>${escHtml(l.total)}</strong> trades: ${escHtml(l.barters)} barters (goods for goods), ${escHtml(l.for_coins)} for coins${l.for_coins ? ` (${escHtml(l.coins_paid)} coins paid)` : ''}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px;">Most traded</div>
+                <div class="detail-chips">${l.goods.map(g => `<span class="detail-chip" ${openAttr('item', g.item)}>${escHtml(g.icon)} <span>${escHtml(g.label)}</span><b>${escHtml(g.units)}</b></span>`).join('')}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px;">Who trades most</div>
+                <div style="font-size: 12px; color: #e2e8f0;">${l.traders.map(p => `${dlink('agent', p.id, p.name)} <span style="color: #64748b;">(${escHtml(p.trades)})</span>`).join(', ')}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px;">Latest trades</div>
+                ${l.recent.map(row).join('')}
+            </div>`;
+        }
+
         async function fetchScenario() {
             try {
                 const response = await fetch('/scenario');
@@ -8653,7 +8673,7 @@
             const e = data.now || {};
             const alive = { people: e.people };
             const tile = (label, value) => value == null ? '' : `<div style="background: #0f172a; border-radius: 8px; padding: 8px 12px; min-width: 92px;"><div style="font-size: 18px; font-weight: 700; color: #f8fafc;">${escHtml(value)}</div><div style="font-size: 11px; color: #94a3b8;">${escHtml(label)}</div></div>`;
-            return tile('day', data.today) + tile('alive now', alive.people) + tile('adults', e.adults) + tile('children', e.children)
+            return tile('day', data.today) + tile('alive now', alive.people) + tile('adults (16+)', e.adults) + tile('under 16', e.children)
                 + tile('couples', e.couples) + tile('with a home', e.homes) + tile('buildings', e.buildings)
                 + tile('know-how kept', e.knows) + tile('governments', e.governments) + tile('faiths', e.faiths)
                 + (e.age ? tile('age', e.age) : '');
@@ -8826,7 +8846,8 @@
                 $safe('society-economy').liveHTML = `
                     <div style="font-size: 13px; color: #e2e8f0;">💰 ${escHtml(Math.round(economy.money || 0))} coins among the living · 🤝 ${escHtml(economy.trades || 0)} trades</div>
                     <div style="font-size: 13px; color: #e2e8f0; margin-top: 4px;">🪙 ${escHtml(economy.coins_minted || 0)} minting runs · 🏦 ${escHtml(economy.banks || 0)} banks</div>
-                    ${(economy.richest || []).length ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">Richest: ${economy.richest.map(r => `${dlink('agent', r.id, r.name)} (${escHtml(r.wealth)})`).join(', ')}</div>` : ''}`;
+                    ${(economy.richest || []).length ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">Richest: ${economy.richest.map(r => `${dlink('agent', r.id, r.name)} (${escHtml(r.wealth)})`).join(', ')}</div>` : ''}
+                    ${tradesHTML(economy.ledger)}`;
                 // What the village uses first (the most widely known), then the
                 // newest; most inventions stay with their inventor
                 const shared = inventions.filter(i => i.known_by > 1).sort((a, b) => b.known_by - a.known_by);
