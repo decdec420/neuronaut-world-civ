@@ -2412,10 +2412,10 @@
                 <!-- EPIC EVENTS HEADER -->
                 <div style="margin-bottom: 24px;">
                     <h2 style="margin: 0 0 8px 0; font-size: 32px; background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
-                        📜 Civilization Chronicle
+                        📜 Events
                     </h2>
                     <p style="color: #94a3b8; font-size: 14px; margin: 0;">
-                        The living story of your autonomous world
+                        Everything the world recorded, newest first, as it happened. For the story told day by day, see the Chronicle.
                     </p>
                 </div>
 
@@ -8057,7 +8057,6 @@
             const importance = event.importance || 1;
             const categoryIcons = { 'economic': '💰', 'cultural': '🎭', 'life': '❤️', 'conflict': '⚔️', 'discovery': '🔬' };
             const icon = categoryIcons[category] || '📌';
-            const agentsInvolved = event.agents_involved || [];
             const economicData = extractEconomicData(event);
 
             return `
@@ -8068,18 +8067,14 @@
                         <div class="event-category-badge ${escHtml(category)}">${escHtml(category)}</div>
                     </div>
                     <div class="event-description">${escHtml(event.description || '')}</div>
-                    ${agentsInvolved.length > 0 ? `
+                    ${(event.people || []).length > 0 ? `
                         <div class="event-agents">
-                            ${agentsInvolved.map(agentId => {
-                                const agent = window.statsData?.agents?.find(a => a.id === agentId);
-                                const agentName = agent?.name || agentId.substring(0, 8);
-                                return `<div class="event-agent-tag" ${openAttr('agent', agentId)}>${escHtml(agentName)}</div>`;
-                            }).join('')}
+                            ${(event.people || []).map(p => `<div class="event-agent-tag" ${openAttr('agent', p.id)}>${escHtml(p.name)}</div>`).join('')}
                         </div>
                     ` : ''}
                     ${economicData ? renderEconomicData(economicData) : ''}
                     <div class="event-meta">
-                        <div class="event-meta-item"><span>⏱️</span><span>Tick ${event.tick || 0}</span></div>
+                        <div class="event-meta-item"><span>⏱️</span><span>Day ${Math.floor((event.tick || 0) / 144) + 1}, ${String(Math.floor((event.tick || 0) / 6) % 24).padStart(2, '0')}:00</span></div>
                         ${event.location ? `<div class="event-meta-item"><span>📍</span><span>(${event.location.x.toFixed(1)}, ${event.location.y.toFixed(1)})</span></div>` : ''}
                         <div class="event-meta-item"><span>${getImportanceIcon(importance)}</span><span>${getImportanceLabel(importance)}</span></div>
                     </div>

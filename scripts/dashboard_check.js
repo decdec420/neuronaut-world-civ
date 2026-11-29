@@ -1,7 +1,8 @@
 // The dashboard check: opens /app in Chromium and visits every tab of a running
 // server. It fails on:
 //   - a console error or an uncaught page error
-//   - "undefined", "NaN", "[object Object]" or "Infinity" shown as text
+//   - "undefined", "NaN", "[object Object]" or "Infinity" shown as text, or a
+//     raw id where a name belongs
 //   - a tab still saying "Loading…" after it has had time to load
 //   - a tab over 60,000 characters (nobody reads it; it is heavy to redraw)
 //   - the first thing on a tab that promises to open (data-kind/data-id) not
@@ -19,6 +20,9 @@ const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:8000';
 const BAD_TEXT = /\b(undefined|NaN)\b|\[object Object\]|\bInfinity\b/;
 const MAX_TAB_CHARS = 60000;
+// An id shown where a name belongs: a whole uuid, or the 8-character start of
+// one with letters and digits ("39206cd3"; Events showed these for people)
+const RAW_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{8}\b/;
 
 (async () => {
     const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -46,6 +50,8 @@ const MAX_TAB_CHARS = 60000;
             fail(tab.label, `shows "${bad[0]}" in "…${text.slice(Math.max(0, at - 60), at + 30).replace(/\s+/g, ' ')}…"`);
         }
         if (/Loading…|Loading\.\.\./.test(text)) fail(tab.label, 'still says Loading');
+        const id = text.match(RAW_ID);
+        if (id) fail(tab.label, `shows an id where a name belongs: "${id[0]}"`);
         // A tab nobody could read through, and a page heavy to redraw: show the
         // most telling and fold the rest (Knowledge rendered 151,000 characters)
         if (text.length > MAX_TAB_CHARS) fail(tab.label, `${text.length} characters: too long to read; show the most telling and fold the rest`);
@@ -60,6 +66,8 @@ const MAX_TAB_CHARS = 60000;
                 fail(tab.label, `a ${kind} didn't open: "${body.slice(0, 80)}"`);
             } else if (BAD_TEXT.test(body)) {
                 fail(tab.label, `the ${kind} panel shows "${body.match(BAD_TEXT)[0]}"`);
+            } else if (RAW_ID.test(body)) {
+                fail(tab.label, `the ${kind} panel shows an id where a name belongs: "${body.match(RAW_ID)[0]}"`);
             }
             await page.keyboard.press('Escape');
             await page.waitForTimeout(300);

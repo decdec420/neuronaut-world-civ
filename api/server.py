@@ -600,10 +600,15 @@ async def get_events(limit: int = 50, min_importance: int = 1):
         min_importance=EventImportance(min_importance)
     )
 
-    return {
-        "events": [e.to_dict() for e in events],
-        "total": len(events)
-    }
+    # Each event's people by name (the dead too), for the page to show and open;
+    # it looked names up among the living in the snapshot and showed raw ids
+    names = {a.id: a.name for a in simulation.world.agents}
+    rows = []
+    for e in events:
+        row = e.to_dict()
+        row["people"] = [{"id": i, "name": names[i]} for i in e.agents_involved if i in names]
+        rows.append(row)
+    return {"events": rows, "total": len(events)}
 
 
 @app.get("/consequences")
