@@ -2501,7 +2501,7 @@
                 <!-- EPIC HEADER -->
                 <div style="margin-bottom: 24px;">
                     <h2 style="margin: 0 0 8px 0; font-size: 32px; background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
-                        📖 The Chronicles
+                        📖 Stories
                     </h2>
                     <p style="color: #94a3b8; font-size: 14px; margin: 0;">
                         Stories people tell, each from something the teller remembers: warnings from losses they saw or heard of, legends from others' firsts, songs from good days, teachings from what they know and who taught them, myths that explain what they witnessed. Someone with nothing of that kind to tell tells nothing.
@@ -2510,24 +2510,24 @@
 
                 <!-- CULTURAL STORY TYPE STATS -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px;">
-                    <div class="stat-card-mini" style="background: linear-gradient(135deg, #6366f1, #4f46e5); border: 2px solid #4338ca;">
-                        <div class="stat-mini-value" id="story-myth-count">0</div>
+                    <div class="stat-card-mini" style="border: 2px solid #6366f1;">
+                        <div class="stat-mini-value" id="story-myth-count" style="color: #6366f1;">0</div>
                         <div class="stat-mini-label">🌟 Myths</div>
                     </div>
-                    <div class="stat-card-mini" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: 2px solid #b45309;">
-                        <div class="stat-mini-value" id="story-legend-count">0</div>
+                    <div class="stat-card-mini" style="border: 2px solid #f59e0b;">
+                        <div class="stat-mini-value" id="story-legend-count" style="color: #f59e0b;">0</div>
                         <div class="stat-mini-label">⚔️ Legends</div>
                     </div>
-                    <div class="stat-card-mini" style="background: linear-gradient(135deg, #10b981, #059669); border: 2px solid #047857;">
-                        <div class="stat-mini-value" id="story-teaching-count">0</div>
+                    <div class="stat-card-mini" style="border: 2px solid #10b981;">
+                        <div class="stat-mini-value" id="story-teaching-count" style="color: #10b981;">0</div>
                         <div class="stat-mini-label">📚 Teachings</div>
                     </div>
-                    <div class="stat-card-mini" style="background: linear-gradient(135deg, #ef4444, #dc2626); border: 2px solid #b91c1c;">
-                        <div class="stat-mini-value" id="story-warning-count">0</div>
+                    <div class="stat-card-mini" style="border: 2px solid #ef4444;">
+                        <div class="stat-mini-value" id="story-warning-count" style="color: #ef4444;">0</div>
                         <div class="stat-mini-label">⚠️ Warnings</div>
                     </div>
-                    <div class="stat-card-mini" style="background: linear-gradient(135deg, #ec4899, #db2777); border: 2px solid #be185d;">
-                        <div class="stat-mini-value" id="story-song-count">0</div>
+                    <div class="stat-card-mini" style="border: 2px solid #ec4899;">
+                        <div class="stat-mini-value" id="story-song-count" style="color: #ec4899;">0</div>
                         <div class="stat-mini-label">🎵 Songs</div>
                     </div>
                     <div class="stat-card-mini">
@@ -6001,8 +6001,11 @@
 
                 // Combine all stories (recent and epic) and remove duplicates
                 const allStoriesMap = new Map();
+                // (the recent copy first: it has the tellers; an epic copy of the same
+                // story used to overwrite it and the teller's name disappeared)
                 [...(data.recent_stories || []), ...(data.epic_stories || [])].forEach(story => {
-                    allStoriesMap.set(story.title + story.day + (story.narrative || ''), story);
+                    const key = story.title + story.day + (story.narrative || '');
+                    if (!allStoriesMap.has(key)) allStoriesMap.set(key, story);
                 });
                 window.allStories = Array.from(allStoriesMap.values());
 
@@ -6105,7 +6108,9 @@
                     };
                     const style = typeStyles[story.type] || { color: '#94a3b8', bg: '#64748b33', icon: '📜' };
 
-                    const isEpic = story.importance >= 4;
+                    // A story's "importance" is 3 + the teller's openness, not anything
+                    // about the story: most were marked EPIC. Every story is shown alike.
+                    const isEpic = false;
                     const borderColor = isEpic ? '#f59e0b' : '#334155';
 
                     return `
@@ -6126,10 +6131,9 @@
                             </div>
                             ${story.source ? `<div style="font-size: 11px; color: #64748b; margin: -4px 0 10px; font-style: italic;">From their memory: ${escHtml(story.source)}</div>` : ''}
                             <div style="display: flex; gap: 12px; font-size: 11px; color: #64748b; flex-wrap: wrap;">
-                                ${(story.tellers || []).map(id => { const a = (window.allAgents || []).find(x => x.id === id); return a ? `<span>🗣️ ${dlink('agent', id, a.name)}</span>` : ''; }).join('')}
+                                ${(story.teller_people || []).map(p => `<span>🗣️ ${dlink('agent', p.id, p.name)}</span>`).join('')}
                                 <span>📅 Day ${escHtml(story.day)}</span>
                                 <span>🎭 ${story.tone}</span>
-                                <span>⭐ ${story.importance}/5</span>
                                 ${story.tags && story.tags.length > 0 ? `<span>🏷️ ${story.tags.slice(0, 3).join(', ')}</span>` : ''}
                             </div>
                         </div>

@@ -1063,7 +1063,12 @@ async def get_stories():
     if not simulation:
         raise HTTPException(status_code=503, detail="Simulation not running")
 
-    return simulation.story_feed.to_dict()
+    data = simulation.story_feed.to_dict()
+    # Tellers by name, the dead too (the page looked them up among the living)
+    names = {a.id: a.name for a in simulation.world.agents}
+    for story in data.get('recent_stories', []):
+        story['teller_people'] = [{"id": i, "name": names[i]} for i in story.get('tellers', []) if i in names]
+    return data
 
 
 @app.get("/achievements")
