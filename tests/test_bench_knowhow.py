@@ -89,3 +89,24 @@ def test_settlers_know_everything_so_the_bench_is_unchanged():
     assert a.knowhow is None
     for product in ("refined_metal", "bronze", "glass", "fire", "sharp_stone", "pottery"):
         assert bench_allows(sim.knowhow, a, product, ExperimentMethod.HEAT) is None
+
+
+def test_without_fire_nobody_tries_to_heat():
+    """The bench's Stone Age weights pick heating nine times in ten; someone
+    who can't make fire doesn't try it (and so doesn't fail at it)."""
+    from test_capabilities import act
+    sim, roles = dawn_world()
+    a = roles["actor"]
+    a.knowhow = {"stone_tools"}
+    tried = []
+    engine = sim.experimentation_engine
+    real = engine.attempt_experiment
+
+    def watch(agent_id, name, inputs, method, context=None):
+        tried.append(method.value)
+        return real(agent_id, name, inputs, method, context)
+    engine.attempt_experiment = watch
+    for _ in range(40):
+        a.energy = 100.0
+        act(sim, a, "experiment")
+    assert tried and not {"heat", "refine"} & set(tried), tried
