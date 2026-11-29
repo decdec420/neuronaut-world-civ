@@ -30,6 +30,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+
+RECOGNITION_FOR_A_LESSON = 0.3   # a teacher whose lesson took (recognition: world/knowhow.py)
+
 class KnowledgeActionHandler(ActionHandler):
     """
     Handles knowledge and learning actions for agents.
@@ -474,6 +477,7 @@ class KnowledgeActionHandler(ActionHandler):
         agent.needs.satisfy_need(NeedType.MEANING, 0.2)
         label = KNOWHOW[name].label
         if took:
+            agent.needs.satisfy_need(NeedType.RECOGNITION, RECOGNITION_FOR_A_LESSON)   # someone learned it from you
             return ActionResult(success=True, emotional_impact=0.3, message=f"Taught {pupil.name} {label}",
                                 metadata={'action_type': 'teach', 'knowhow': name, 'target_agent': pupil.id})
         return ActionResult(success=True, emotional_impact=0.1,
@@ -516,6 +520,7 @@ class KnowledgeActionHandler(ActionHandler):
 
         if result['success']:
             agent.skills.learn_skill('teaching', 0.03)
+            agent.needs.satisfy_need(NeedType.RECOGNITION, RECOGNITION_FOR_A_LESSON)   # someone learned it from you
             # Inventions spread by teaching: pass on one the student doesn't know
             innovations = self.context.get_system('innovation_manager')
             if innovations is not None:

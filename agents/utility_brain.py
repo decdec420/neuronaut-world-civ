@@ -114,8 +114,8 @@ ACTION_NEEDS: Dict[str, Dict[N, float]] = {
     "separate": {N.ROMANCE: 1},  # not relieved now: leaving frees one to find love (see utility())
     "smelt_ore": {N.ACHIEVEMENT: 1},
     "socialize": {N.FRIENDSHIP: 0.6, N.BELONGING: 0.4},
-    "teach": {},  # the teacher gets nothing (engine/handlers/knowledge.py); traits and jobs draw people to it
-    "tell_story": {N.BELONGING: 0.55, N.MEANING: 0.45},
+    "teach": {N.RECOGNITION: 1},  # when the lesson takes (engine/handlers/knowledge.py); at the dawn also meaning
+    "tell_story": {N.BELONGING: 0.4, N.RECOGNITION: 0.3, N.MEANING: 0.3},
     "tend_crops": {N.RESOURCES: 1},
     "trade": {N.RESOURCES: 1},
     "try_for_child": {N.SEX: 0.5, N.ROMANCE: 0.5},

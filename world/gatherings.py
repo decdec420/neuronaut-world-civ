@@ -184,6 +184,12 @@ class Gatherings:
                 del self.history[:-MAX_HISTORY]
                 came = [sim._get_agent_by_id(i) for i in sorted(g.attendees)]
                 names = [a.name for a in came if a is not None]
+                # The host is acknowledged by those who came (recognition: world/knowhow.py)
+                host = sim._get_agent_by_id(g.organizer)
+                guests = sum(1 for a in came if a is not None and a.id != g.organizer)
+                if host is not None and host.alive and guests:
+                    from engine.psychology import NeedType
+                    host.needs.satisfy_need(NeedType.RECOGNITION, min(0.5, 0.1 * guests))
                 importance = EventImportance.MAJOR if len(names) >= 4 else EventImportance.MODERATE if names else EventImportance.MINOR
                 sim.event_logger.log_event(
                     EventCategory.SOCIAL, importance,
