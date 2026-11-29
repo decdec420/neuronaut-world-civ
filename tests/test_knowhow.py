@@ -206,3 +206,26 @@ def test_the_history_counts_the_living_by_generation():
     snap = sim.knowhow.snapshot()
     alive = sum(1 for a in sim.world.agents if a.alive)
     assert snap["generations"] == {"1": alive - 1, "2": 1} and snap["day"] >= 1
+
+
+def test_the_tech_tab_reads_the_path_they_took():
+    """Writing builds on art alone, smelting on fire and mining: a people can
+    write before they smelt, and the Tech tab says so rather than showing a
+    gap in a ladder."""
+    from engine.details import knowhow_view
+    sim, roles = dawn_world()
+    ledger = sim.knowhow
+    for a in sim.world.agents:
+        a.knowhow = set()
+    a = roles["actor"]
+    for name in ("stone_tools", "fire", "art", "writing"):
+        ledger.learn(a, name, 'insight', 10)
+    view = knowhow_view(sim)
+    assert view["age"] == "Age of Writing"
+    metal = next(x for x in view["ages"] if x["name"] == "Age of Metal")
+    assert not metal["now"] and metal["needs"] == ["smelting metal needs mining"]
+    assert "not yet the New Stone Age or the Age of Metal" in view["path_note"] and "Maya" in view["path_note"]
+    # In humanity's order, no note
+    for name in ("farming", "mining", "metalworking"):
+        ledger.learn(a, name, 'insight', 20)
+    assert knowhow_view(sim)["path_note"] is None

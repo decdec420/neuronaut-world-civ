@@ -836,12 +836,22 @@ def knowhow_view(sim) -> Dict:
                        "links": [l for l in links if l] + [link("knowhow", what, label)]})
     known_now = {n["id"] for n in nodes if n["state"] == "known"}
     ages = []
-    for name, marks, humans in AGES:
+    for order, (name, marks, humans) in enumerate(AGES):
         reached = [ledger.firsts[m]['tick'] for m in marks if m in ledger.firsts]
+        now = bool(known_now & set(marks))
+        # What an age not reached still needs: for each of its marks, what it builds on that nobody knows
+        needs = []
+        if not now:
+            for m in marks:
+                lacking = [KNOWHOW[n].label for n in KNOWHOW[m].needs if n not in known_now]
+                needs.append(f"{KNOWHOW[m].label} needs {' and '.join(lacking)}" if lacking
+                             else f"{KNOWHOW[m].label} is within reach")
         ages.append({"name": name, "marks": [KNOWHOW[m].label for m in marks], "humans": humans,
-                     "now": bool(known_now & set(marks)),
+                     "now": now, "order": order, "needs": needs,
+                     "first_tick": min(reached) if reached else None,
                      "first_day": min(reached) // TICKS_PER_DAY + 1 if reached else None})
     age = next((a for a in reversed(ages) if a["now"]), None)
+    path_note = _path_note(ages, known_now)
     # Within reach: not known now, but everything it builds on is
     frontier = [{"id": k.name, "label": k.label, "needs": [KNOWHOW[n].label for n in k.needs],
                  "sparks": [x.replace('_', ' ') for x in k.sparks], "humans": k.humans}
@@ -849,4 +859,44 @@ def knowhow_view(sim) -> Dict:
     return {"active": ledger.active, "alive": len(alive), "nodes": sorted(nodes, key=lambda n: (n["tier"], n["label"])),
             "counts": dict(ledger.counts), "recent": recent,
             "known": len(known_now), "total": len(nodes),
-            "age": age["name"] if age else "Before tools", "ages": ages, "frontier": frontier}
+            "age": age["name"] if age else "Before tools", "ages": ages, "frontier": frontier,
+            "path_note": path_note}
+
+
+# Peoples who went another way than the usual order of human ages
+PRECEDENTS = {
+    ("Age of Writing", "Age of Metal"): "The Maya wrote for over a thousand years and worked almost no metal; "
+                                        "the Inca worked bronze, gold and silver and never wrote.",
+}
+
+
+def _path_note(ages: List[Dict], known_now) -> Optional[str]:
+    """A sentence when this world's path isn't humanity's order: an age
+    reached while an earlier one isn't, and why (what each builds on)."""
+    from world.knowhow import AGES, KNOWHOW
+    marks_of = {name: marks for name, marks, _ in AGES}
+    reached = [a for a in ages if a["now"]]
+    if not reached:
+        return None
+    latest = reached[-1]
+    skipped = [a for a in ages if not a["now"] and a["first_day"] is None and a["order"] < latest["order"]]
+    if not skipped:
+        return None
+
+    def builds_on(age_name):
+        parts = []
+        for m in marks_of[age_name]:
+            k = KNOWHOW[m]
+            parts.append(f"{k.label} builds on {' and '.join(KNOWHOW[n].label for n in k.needs)}" if k.needs
+                         else f"{k.label} builds on nothing before it")
+        return "; ".join(parts)
+
+    nearest = skipped[-1]           # the one just before the age they reached
+    names = " or ".join(f"the {a['name']}" for a in skipped)
+    text = (f"Not humanity's order: they reached the {latest['name']} and not yet {names}. "
+            f"The know-how is a tree, not a ladder ({builds_on(latest['name'])}; {builds_on(nearest['name'])}), "
+            f"so a people can climb one branch before another.")
+    precedent = next((PRECEDENTS[(latest["name"], a["name"])] for a in reversed(skipped)
+                      if (latest["name"], a["name"]) in PRECEDENTS), None)
+    return f"{text} {precedent}" if precedent else text
+

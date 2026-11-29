@@ -2278,7 +2278,7 @@
                 <!-- THEIR AGE, BY WHAT THEY KNOW (GET /knowhow) -->
                 <div class="card" style="margin-bottom: 20px;">
                     <h3 style="margin: 0 0 6px;">🧭 Their age, by what they know</h3>
-                    <div style="font-size: 12px; color: #64748b; margin-bottom: 12px;">The latest human age whose mark someone alive knows how to make. If the last one who knows dies untaught, the age slips back.</div>
+                    <div style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Named for the latest human age whose mark someone alive knows. Know-how is a tree, not a ladder, so a people can reach the ages in another order than ours. If the last one who knows dies untaught, the age slips back.</div>
                     <div id="tech-knowhow-age" style="font-size: 22px; font-weight: 800; color: #f8fafc; margin-bottom: 10px;">…</div>
                     <div id="tech-age-ladder" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;"></div>
                     <h4 style="margin: 0 0 8px; color: #a78bfa; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">Within reach next</h4>
@@ -4940,12 +4940,26 @@
                 if (!response.ok) return;
                 const data = await response.json();
                 setTextSafe('tech-knowhow-age', data.active ? data.age : 'A settlers\' world: they arrived knowing everything');
-                $safe('tech-age-ladder').liveHTML = (data.ages || []).map(a => `
-                    <div title="${escHtml(a.marks.join(' or '))}; humans: ${escHtml(a.humans)}" style="padding: 6px 10px; border-radius: 6px; font-size: 12px;
+                // The path this world took: the ages in the order it reached them, then the
+                // ones still ahead with what each needs. (In humanity's order, a world that
+                // wrote before it smelted showed "Age of Metal: not yet" between two it had.)
+                const ages = data.ages || [];
+                const reached = ages.filter(a => a.first_day).sort((x, y) => x.first_tick - y.first_tick);
+                const ahead = ages.filter(a => !a.first_day);
+                const ageChip = a => `
+                    <div title="${escHtml(a.marks.join(' or '))}; humans: ${escHtml(a.humans)}" style="padding: 6px 10px; border-radius: 6px; font-size: 12px; max-width: 260px;
                          background: ${a.now ? '#14532d' : a.first_day ? '#450a0a' : '#1e293b'}; border: 1px solid ${a.now ? '#22c55e' : a.first_day ? '#ef4444' : '#334155'}; color: ${a.now ? '#dcfce7' : '#94a3b8'};">
                         <div style="font-weight: 700;">${escHtml(a.name)}</div>
-                        <div style="font-size: 10px;">${a.first_day ? `reached day ${escHtml(a.first_day)}${a.now ? '' : ', since lost'}` : 'not yet'} · humans ${escHtml(a.humans)}</div>
-                    </div>`).join('');
+                        <div style="font-size: 10px;">${a.first_day ? `day ${escHtml(a.first_day)}${a.now ? '' : ', since lost'}` : escHtml((a.needs || []).join('; ') || 'not yet')}</div>
+                        <div style="font-size: 10px; color: ${a.now ? '#86efac' : '#64748b'};">humans: ${escHtml(a.humans)}</div>
+                    </div>`;
+                const arrow = '<div style="align-self: center; color: #475569; font-size: 14px;">→</div>';
+                $safe('tech-age-ladder').liveHTML = !data.active ? '' : `
+                    <div style="width: 100%; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">The path they took</div>
+                    ${reached.length ? reached.map(ageChip).join(arrow) : emptyNote('No age reached yet: nobody has made a stone tool or a fire')}
+                    ${ahead.length ? `<div style="width: 100%; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 6px;">Still ahead (in humanity's order)</div>
+                    ${ahead.map(ageChip).join('')}` : ''}
+                    ${data.path_note ? `<div style="width: 100%; font-size: 12px; color: #cbd5e1; background: #0f172a; border-left: 3px solid #a78bfa; padding: 8px 10px; border-radius: 4px; margin-top: 6px;">${escHtml(data.path_note)}</div>` : ''}`;
                 const frontier = data.frontier || [];
                 $safe('tech-frontier').liveHTML = frontier.length === 0 ? emptyNote(data.active ? 'Nothing new is within reach until something else is learned' : 'Nothing left to learn')
                     : frontier.map(f => `
