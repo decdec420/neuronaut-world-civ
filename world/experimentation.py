@@ -421,7 +421,9 @@ class ExperimentationEngine:
 
         40-50% of experiments FAIL - real risk, real reward.
         """
-        context = context or {}
+        context = dict(context or {})
+        # Never kept: the discovery stores its context, and the world is pickled
+        can_make = context.pop('can_make', None)
 
         # Get input materials
         input_materials = [
@@ -462,6 +464,18 @@ class ExperimentationEngine:
 
         # Attach intent to result
         result.intent = intent
+
+        # Making something that takes know-how (world/knowhow.py bench_allows):
+        # it comes out only for someone who knows how. can_make(product, method)
+        # says why not, or None. (The bench made bronze, iron and steel for
+        # people who had never worked out how to smelt, or even mine: a 60-day
+        # world had all four and no metalworking, so no coins could follow.)
+        if result.success and result.discovered_material is not None and can_make is not None:
+            why = can_make(result.discovered_material.name, method)
+            if why:
+                result = ExperimentResult(success=False, failure_reason=why,
+                                          lesson_learned="It takes knowing how", intent=intent,
+                                          materials_consumed=result.materials_consumed)
 
         # Record if discovery made
         if result.success and result.discovered_material:

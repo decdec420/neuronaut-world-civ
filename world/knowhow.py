@@ -156,6 +156,34 @@ def knows_action(agent, action_name: str) -> bool:
     return need is None or knows(agent, need)
 
 
+# What the bench makes that marks a know-how: making it means knowing how
+# (world/experimentation.py can_make). Heating or refining anything takes
+# fire, except making fire itself.
+MADE_BY = {"fire": "fire", "sharp_stone": "stone_tools", "refined_metal": "metalworking", "bronze": "metalworking",
+           "iron": "metalworking", "steel": "metalworking", "copper": "metalworking", "glass": "glassmaking"}
+NEEDS_FIRE = ("heat", "refine")
+
+
+def bench_allows(ledger, agent, product: str, method) -> Optional[str]:
+    """None if `agent` can make `product` at the bench (it knows how); else
+    why not. Making something doesn't teach it: the idea comes the usual way
+    (after_action, where tinkering gives EXPERIMENT_BOOST times the chance),
+    and then the bench can make it."""
+    if ledger is None or not getattr(ledger, 'active', False) or getattr(agent, 'knowhow', None) is None:
+        return None
+    how = getattr(method, 'value', method)
+    if how in NEEDS_FIRE and product != "fire" and not knows(agent, "fire"):
+        return "Nothing to heat it with: they don't know how to make fire"
+    need = MADE_BY.get(product)
+    if need is None or knows(agent, need):
+        return None
+    k = KNOWHOW[need]
+    missing = [KNOWHOW[n].label for n in k.needs if not knows(agent, n)]
+    if missing:
+        return f"Couldn't make it: {k.label} takes {' and '.join(missing)} first"
+    return f"Couldn't make it: they haven't worked out {k.label}"
+
+
 def can_learn(agent, name: str) -> bool:
     """Not known yet, and everything it builds on is."""
     known = getattr(agent, 'knowhow', None)

@@ -329,12 +329,15 @@ class KnowledgeActionHandler(ActionHandler):
 
         # Try experiment!
         skill = agent.skills.get_skill('crafting')
+        from world.knowhow import bench_allows
+        ledger = self.context.get_system('knowhow')
         result = experimentation_engine.attempt_experiment(
             agent.id,
             agent.name,
             materials,
             method,
-            {'skill': skill, 'location': agent.location}
+            {'skill': skill, 'location': agent.location,
+             'can_make': lambda product, how: bench_allows(ledger, agent, product, how)}
         )
 
         if result.success:
