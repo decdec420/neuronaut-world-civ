@@ -103,7 +103,7 @@ open and doesn't. CI runs both (5-day audit) on every push.
 | Dashboard | `web/enhanced.html` (served at `/app`) |
 | Detail panel (anything opens) | `engine/details.py` → `GET /details/{kind}/{id}`; the drawer in `web/enhanced.html` (`openDetail`) opens any element with `data-kind`/`data-id` |
 | Histories | governments, faiths keep `history` (`note()` in `world/governance.py`, `world/religion.py`); know-how keeps `ledger.log`; read back as sentences in `engine/details.py` |
-| Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`; a person's "Their life" in `engine/details.py` |
+| Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`, `GET /annals/people` (everyone who has lived), `GET /village` (the landing page: the village now and its latest); a person's "Their life" in `engine/details.py` |
 | Starting and stopping | `api/server.py` `_start_world` (RESUME: carry on the newest playable save) and `_save_on_stop` |
 
 ## Gotchas (each one caused real bugs)
@@ -158,6 +158,11 @@ open and doesn't. CI runs both (5-day audit) on every push.
   reports `code_changed` and `dashboard_api`, and the page shows a banner.
   Raise `DASHBOARD_API` (api/server.py and web/enhanced.html) when the page
   starts needing something new from the server.
+- **Names, not ids, and from the server.** An endpoint that mentions people
+  sends `{id, name}` for each, the dead included; the page never looks
+  names up in the live snapshot (it holds only the living, and
+  `window.statsData` was never set, so Events showed id fragments).
+  `scripts/dashboard_check.js` fails on an id shown where a name belongs.
 - **Panels that refresh use `el.liveHTML = ...`**, which replaces the content
   only when it changed; assigning `innerHTML` every few seconds rebuilt cards
   under the pointer and lost clicks.
