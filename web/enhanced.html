@@ -1103,6 +1103,19 @@
         .detail-section p { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.55; white-space: pre-line; }
         .detail-item { background: #0f172a; border-radius: 6px; padding: 7px 10px; margin-bottom: 5px; font-size: 13px; }
         .detail-item-note { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        .detail-item-icon { display: inline-block; width: 22px; font-size: 15px; }
+        .detail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .detail-chip { display: inline-flex; align-items: center; gap: 5px; background: #111827; border: 1px solid #334155;
+                       border-radius: 8px; padding: 4px 9px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
+        .detail-chip b { font-size: 11px; color: #94a3b8; font-weight: 600; }
+        .detail-chip:hover { border-color: #8b5cf6; }
+        .carried { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 2px; }
+        .carried-item { display: inline-flex; align-items: center; gap: 3px; background: #0f172a; border: 1px solid #334155;
+                        border-radius: 6px; padding: 1px 6px; font-size: 13px; cursor: pointer; }
+        .carried-item b { font-size: 10px; color: #94a3b8; font-weight: 600; }
+        .carried-item:hover { border-color: #8b5cf6; }
+        .carried-more { font-size: 11px; color: #64748b; align-self: center; }
+        .inventory-item[data-kind] { cursor: pointer; }
         .detail-timeline { border-left: 2px solid #334155; margin-left: 4px; padding-left: 12px; }
         .detail-tl-row { position: relative; margin-bottom: 8px; font-size: 13px; }
         .detail-tl-row::before { content: ''; position: absolute; left: -17px; top: 6px; width: 8px; height: 8px;
@@ -3286,7 +3299,7 @@
                 setTextSafe('lab-people', c.people || 0);
                 const made = d => `
                     <div style="background: #0f172a; border-radius: 6px; padding: 7px 10px; margin-bottom: 5px; font-size: 12px;">
-                        <div><strong style="color: #f1f5f9;">${escHtml(d.name)}</strong> <span style="color: #64748b;">· ${escHtml(d.kind.replace(/_/g, ' '))}</span>
+                        <div>${escHtml(d.icon || '')} <strong style="color: #f1f5f9;">${d.item ? dlink('item', d.item, d.name) : escHtml(d.name)}</strong> <span style="color: #64748b;">· ${escHtml(d.kind.replace(/_/g, ' '))}</span>
                             ${d.times ? `<span style="float: right; color: ${d.makers > 1 ? '#34d399' : '#64748b'};">made ${escHtml(d.times)}× by ${escHtml(d.makers)} ${d.makers === 1 ? 'person' : 'people'}</span>` : ''}</div>
                         <div style="color: #94a3b8;">first by ${dlink('agent', d.by.id, d.by.name)}${d.when ? ', ' + escHtml(d.when) : ''} · ${escHtml(d.from)}</div>
                         ${d.properties.length ? `<div style="color: #64748b; font-size: 11px;">${escHtml(d.properties.join(', ').replace(/_/g, ' '))}</div>` : ''}
@@ -3295,7 +3308,7 @@
                     ? `<div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">${escHtml(data.distinct)} different things made, ${escHtml(c.made)} times in all.</div>` + data.most_made.map(made).join('')
                     : emptyNote('Nothing made yet');
                 $safe('lab-newest').liveHTML = (data.newest || []).length
-                    ? data.newest.map(d => `<div style="font-size: 12px; color: #e2e8f0; margin-bottom: 4px;">${escHtml(d.name)} <span style="color: #64748b;">by </span>${dlink('agent', d.by.id, d.by.name)}<span style="color: #64748b;">${d.when ? ' · ' + escHtml(d.when) : ''}</span></div>`).join('')
+                    ? data.newest.map(d => `<div style="font-size: 12px; color: #e2e8f0; margin-bottom: 4px;">${escHtml(d.icon || '')} ${d.item ? dlink('item', d.item, d.name) : escHtml(d.name)} <span style="color: #64748b;">by </span>${dlink('agent', d.by.id, d.by.name)}<span style="color: #64748b;">${d.when ? ' · ' + escHtml(d.when) : ''}</span></div>`).join('')
                     : emptyNote('Nothing made yet');
                 $safe('lab-people-list').liveHTML = (data.experimenters || []).length
                     ? data.experimenters.map(p => `<div style="font-size: 12px; color: #e2e8f0; margin-bottom: 4px;">${dlink('agent', p.id, p.name)} <span style="color: #64748b;">· made ${escHtml(p.made)}, failed ${escHtml(p.failed)}</span></div>`).join('')
@@ -3488,7 +3501,9 @@
                     'heal': { icon: '🩹', color: '#10b981', label: 'Healing', needs: '⭐ Esteem' },
                     'idle': { icon: '🕐', color: '#64748b', label: 'Idle', needs: '' }
                 };
-                const action = actionIcons[agent.current_action] || { icon: '⚙️', color: '#94a3b8', label: agent.current_action || 'Unknown', needs: '' };
+                // Any other action, in words: "attend_event" read as "Attend event"
+                const doing = String(agent.current_action || 'idle').replace(/_/g, ' ');
+                const action = actionIcons[agent.current_action] || { icon: '⚙️', color: '#94a3b8', label: doing.charAt(0).toUpperCase() + doing.slice(1), needs: '' };
 
                 // Emotion icon
                 const emotionIcons = {
@@ -3564,6 +3579,9 @@
                                 <span style="color: #f1f5f9; width: 35px; text-align: right; font-weight: 600;">${mood.toFixed(0)}</span>
                             </div>
                         </div>
+
+                        <!-- What they carry: the most of it first; each opens -->
+                        ${carriedIcons(agent.inventory?.items)}
 
                         <!-- Footer Stats -->
                         <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #334155; font-size: 11px; color: #94a3b8;">
@@ -3944,8 +3962,8 @@
                     let contentPreview = '';
                     if (typeof k.content === 'object' && k.content !== null) {
                         if (k.type === 'recipe' && k.content.inputs && k.content.method) {
-                            const inputs = Object.entries(k.content.inputs).map(([mat, qty]) => `${qty}x ${mat.replace(/_/g, ' ')}`).join(' + ');
-                            contentPreview = `<strong>${k.content.method.toUpperCase()}</strong>: ${inputs} → <strong style="color: ${info.color};">${k.content.output || 'result'}</strong>`;
+                            const inputs = Object.entries(k.content.inputs).map(([mat, qty]) => `${qty} ${itemIcon(mat)} ${escHtml(itemLabel(mat))}`).join(' + ');
+                            contentPreview = `<strong>${k.content.method.toUpperCase()}</strong>: ${inputs} → <strong style="color: ${info.color};">${k.content.output ? itemIcon(k.content.output) + ' ' + escHtml(itemLabel(k.content.output)) : 'result'}</strong>`;
                         } else if (k.type === 'cautionary_tale' && k.content.warning) {
                             contentPreview = `<strong>⚠️ WARNING:</strong> ${k.content.warning}`;
                         } else if (typeof k.content === 'string') {
@@ -5083,7 +5101,7 @@
                             <span style="font-size: 24px;">${icon}</span>
                             <div style="flex: 1;">
                                 <div style="font-size: 14px; font-weight: 700; color: #3b82f6;">
-                                    ${materialName.replace(/_/g, ' ')}
+                                    ${escHtml(itemLabel(materialName))}
                                 </div>
                                 <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
                                     ${category.replace(/_/g, ' ')}
@@ -5518,7 +5536,7 @@
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
                         ${Object.entries(materials).map(([material, quantity]) => `
                             <div style="background: #0f172a; padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
-                                <span style="color: #cbd5e1; text-transform: capitalize;">${material.replace(/_/g, ' ')}</span>
+                                <span style="color: #cbd5e1;">${itemIcon(material)} ${dlink('item', material, itemLabel(material))}</span>
                                 <span style="font-weight: 700; color: #10b981;">${quantity}</span>
                             </div>
                         `).join('')}
@@ -5747,7 +5765,7 @@
                                 <div style="display: flex; flex-wrap: wrap; gap: 4px;">
                                     ${Object.entries(materials).map(([mat, qty]) => `
                                         <span style="background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 10px; color: #cbd5e1; border: 1px solid #1e293b;">
-                                            ${qty}× ${mat.replace(/_/g, ' ')}
+                                            ${qty}× ${itemIcon(mat)} ${escHtml(itemLabel(mat))}
                                         </span>
                                     `).join('')}
                                 </div>
@@ -6230,7 +6248,7 @@
         // The page is read from disk on every load; the server keeps running
         // the code it started with. After a `git pull` without a restart, the
         // old server sends nothing to open (no ids, no /details), so say so.
-        const DASHBOARD_API = 14;          // api/server.py DASHBOARD_API
+        const DASHBOARD_API = 15;          // api/server.py DASHBOARD_API
         let staleDismissed = false;
         function dismissStaleBanner() {
             staleDismissed = true;
@@ -6445,25 +6463,15 @@
             }
 
             const opened = (window.__marketSales || 0) > 0;
-            const priceIcons = {
-                'food': '🌾',
-                'water': '💧',
-                'wood': '🪵',
-                'stone': '🪨',
-                'metal': '⚙️',
-                'fire': '🔥',
-                'hide': '🦌',
-                'plant_fiber': '🌿'
-            };
 
             container.liveHTML = (opened ? '' : '<div style="font-size: 12px; color: #94a3b8; padding: 4px 8px 10px;">Nobody has sold anything at market yet: these are the prices a market would open at.</div>')
                 + Object.entries(prices).map(([item, price]) => {
-                const icon = priceIcons[item] || '📦';
+                const icon = itemIcon(item);
                 return `
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #334155;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="font-size: 20px;">${icon}</span>
-                            <span style="color: #e2e8f0; font-size: 13px; text-transform: capitalize;">${item.replace('_', ' ')}</span>
+                            <span style="color: #e2e8f0; font-size: 13px;">${dlink('item', item, itemLabel(item))}</span>
                         </div>
                         <div style="font-weight: 600; color: #fbbf24;">${price.toFixed(1)} 🪙</div>
                     </div>
@@ -7682,15 +7690,10 @@
         }
 
         function renderInventoryItem(item, count) {
-            const itemEmojis = {
-                'wood': '🪵', 'stone': '🪨', 'clay': '🏺', 'plant_fiber': '🌿',
-                'water': '💧', 'sand': '⏳', 'metal_ore': '⛏️', 'hide': '🦌',
-                'food': '🍖', 'tools': '🔨', 'weapons': '⚔️'
-            };
             return `
-                <div class="inventory-item">
-                    <div class="item-icon">${itemEmojis[item] || '📦'}</div>
-                    <div class="item-name">${item.replace('_', ' ')}</div>
+                <div class="inventory-item" ${openAttr('item', item)}>
+                    <div class="item-icon">${itemIcon(item)}</div>
+                    <div class="item-name">${escHtml(itemLabel(item))}</div>
                     <div class="item-count">×${count}</div>
                 </div>
             `;
@@ -8170,11 +8173,40 @@
         function emptyNote(text) {
             return `<div style="text-align: center; color: #64748b; padding: 30px;">${escHtml(text)}</div>`;
         }
+        // ===== THINGS PEOPLE CARRY =====
+        // Their names and pictures come from the server (GET /items, world/items.py):
+        // "heat_water" is "heated water", "mixture_of_food_and_water" a mix of them
+        window.__items = {};
+        async function loadItemNames() {
+            try {
+                const response = await fetch('/items');
+                if (response.ok) window.__items = (await response.json()).items || {};
+            } catch (e) { /* the names fall back to the raw ones, made readable */ }
+        }
+        function itemLabel(name) {
+            const known = window.__items[name];
+            return known ? known.label : String(name ?? '').replace(/^mixture_of_/, 'mix of ').replace(/_/g, ' ');
+        }
+        function itemIcon(name) {
+            const known = window.__items[name];
+            return known ? known.icon : '📦';
+        }
+        // A row of little pictures of what someone carries, most first
+        function carriedIcons(items, shown = 6) {
+            const held = Object.entries(items || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+            if (!held.length) return '';
+            const more = held.length > shown ? `<span class="carried-more">+${held.length - shown}</span>` : '';
+            return `<div class="carried">${held.slice(0, shown).map(([name, n]) =>
+                `<span class="carried-item" title="${escHtml(itemLabel(name))}" ${openAttr('item', name)}>${itemIcon(name)}<b>${escHtml(Math.round(n))}</b></span>`).join('')}${more}</div>`;
+        }
+        loadItemNames();
+        setInterval(loadItemNames, 30000);
         // ===== DETAIL DRAWER =====
         // Anything marked data-kind/data-id opens here, from any tab; links
         // inside open the next thing, and Back walks the way you came.
         const DETAIL_KINDS = { agent: 'Person', government: 'Government', law: 'Law', faith: 'Faith', knowhow: 'Know-how',
-                               invention: 'Invention', gathering: 'Gathering', building: 'Building', event: 'Event' };
+                               invention: 'Invention', gathering: 'Gathering', building: 'Building', event: 'Event',
+                               item: 'Item' };
         const detailTrail = [];
         function openAttr(kind, id) {
             return id ? `data-kind="${escHtml(kind)}" data-id="${escHtml(id)}"` : '';
@@ -8211,7 +8243,7 @@
             if (rows.length) {
                 inner += rows.map((it, n) => `
                     <div class="detail-item" ${n >= LIMIT ? `data-more="${idx}" style="display: none;"` : ''}>
-                        <div>${it.link ? detailLink(Object.assign({}, it.link, { label: it.text })) : escHtml(it.text)}</div>
+                        <div>${it.icon ? `<span class="detail-item-icon">${escHtml(it.icon)}</span>` : ''}${it.link ? detailLink(Object.assign({}, it.link, { label: it.text })) : escHtml(it.text)}</div>
                         ${it.note ? `<div class="detail-item-note">${escHtml(it.note)}</div>` : ''}
                     </div>`).join('');
             }
@@ -8221,6 +8253,12 @@
                         <div class="detail-tl-when">${escHtml(t.when)}</div>
                         <div>${linkify(t.text, t.links)}</div>
                     </div>`).join('')}</div>`;
+            }
+            if (section.chips && rows.length) {
+                // Small things in a row (what someone carries): picture, name, how many
+                return `<div class="detail-section"><h4>${escHtml(section.title)}</h4><div class="detail-chips">${rows.map(it => `
+                    <span class="detail-chip" ${it.link ? openAttr(it.link.kind, it.link.id) : ''}>${escHtml(it.icon || '')}
+                        <span>${escHtml(it.text)}</span>${it.note ? `<b>${escHtml(it.note)}</b>` : ''}</span>`).join('')}</div></div>`;
             }
             const hidden = Math.max(0, rows.length - LIMIT) + Math.max(0, lines.length - LIMIT);
             if (hidden) inner += `<button class="detail-more" onclick="detailShowMore(this, ${idx})">Show ${hidden} more</button>`;

@@ -838,6 +838,7 @@ class SimulationEngine:
             if not agent.alive and getattr(agent, 'death_recorded', False):
                 agent.lay_to_rest()
         self.lifecycle_manager.forget_with_the_dead()
+        self.knowledge_system.readable_names()
         from social.relationships import HISTORY_KEPT
         for rel in self.relationship_manager.relationships.values():
             del rel.history[:-HISTORY_KEPT]

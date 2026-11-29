@@ -23,6 +23,7 @@ from engine.action_handlers import (
     combine_validations,
 )
 from agents.agent import ActionType, Action, NeedType
+from world.items import label as item_label
 
 if TYPE_CHECKING:
     from agents.agent import Agent
@@ -397,14 +398,14 @@ class KnowledgeActionHandler(ActionHandler):
                 knowledge_system.create_knowledge(
                     agent.id,
                     'recipe',
-                    f"How to make {result.discovered_material.name}",
+                    f"How to make {item_label(result.discovered_material.name)}",
                     recipe_content
                 )
 
             return ActionResult(
                 success=True,
                 emotional_impact=0.3,
-                message=f"Discovered {result.discovered_material.name}!",
+                message=f"Discovered {item_label(result.discovered_material.name)}!",
                 metadata={
                     'action_type': 'experiment',
                     'discovered_material': result.discovered_material.name,
@@ -414,7 +415,11 @@ class KnowledgeActionHandler(ActionHandler):
                 }
             )
         else:
-            # FAILURE - Record as cautionary tale
+            # FAILURE - Record as cautionary tale ("Failed: heat wood and clay";
+            # it read "Failed: ExperimentMethod.HEAT with wood, clay")
+            how = getattr(method, 'value', method)
+            names = [item_label(m) for m in materials]
+            tried = (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]) if names else "nothing"
             if knowledge_system:
                 failure_content = {
                     "attempted_recipe": {"inputs": materials, "method": method},
@@ -426,12 +431,12 @@ class KnowledgeActionHandler(ActionHandler):
                         "injury": result.injury,
                         "materials_lost": result.materials_consumed
                     },
-                    "warning": f"Don't {method} {', '.join(materials.keys())} - {result.failure_reason}"
+                    "warning": f"Don't {how} {tried} - {result.failure_reason}"
                 }
                 knowledge_system.create_knowledge(
                     agent.id,
                     'cautionary_tale',
-                    f"Failed: {method} with {', '.join(materials.keys())}",
+                    f"Failed: {how} {tried}",
                     failure_content
                 )
 

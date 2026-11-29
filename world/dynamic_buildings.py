@@ -132,6 +132,24 @@ class ConstructionMethod:
 # BUILDING DESIGN
 # ==============================================================================
 
+
+# What a building for each purpose needs at least, before the era scales it
+# (DynamicBuildingSystem._estimate_materials; also what world/items.py says
+# each material is for)
+BASE_MATERIALS_BY_PURPOSE = {
+    "shelter": {"wood": 25, "stone": 15, "plant_fiber": 10, "clay": 5},  # Small hut
+    "workshop": {"wood": 40, "stone": 30, "plant_fiber": 15},  # Work area with tools/storage
+    "gathering_space": {"wood": 35, "stone": 20, "plant_fiber": 10},  # Community area
+    "storage": {"wood": 30, "stone": 25, "clay": 10},  # Secure storage structure
+    "crafting": {"wood": 45, "stone": 35, "metal_ore": 10, "plant_fiber": 20},
+    "worship": {"stone": 50, "wood": 30, "clay": 20, "plant_fiber": 15},
+    "protection": {"stone": 80, "wood": 40, "metal_ore": 20},  # Defensive structure
+    "research": {"wood": 50, "stone": 40, "metal_ore": 15, "plant_fiber": 25},
+    "manufacturing": {"wood": 60, "stone": 50, "metal_ore": 30, "iron_ore": 20},
+    "energy_generation": {"metal_ore": 80, "iron_ore": 60, "coal": 100},
+    "space_exploration": {"iron_ore": 200, "advanced_alloy": 150, "rocket_fuel": 300},
+}
+
 @dataclass
 class BuildingDesign:
     """
@@ -387,19 +405,7 @@ class DynamicBuildingSystem:
 
         # BASE amounts per purpose - REALISTIC material requirements
         # These are MINIMUM amounts needed for a functional building
-        base_amounts = {
-            "shelter": {"wood": 25, "stone": 15, "plant_fiber": 10, "clay": 5},  # Small hut
-            "workshop": {"wood": 40, "stone": 30, "plant_fiber": 15},  # Work area with tools/storage
-            "gathering_space": {"wood": 35, "stone": 20, "plant_fiber": 10},  # Community area
-            "storage": {"wood": 30, "stone": 25, "clay": 10},  # Secure storage structure
-            "crafting": {"wood": 45, "stone": 35, "metal_ore": 10, "plant_fiber": 20},
-            "worship": {"stone": 50, "wood": 30, "clay": 20, "plant_fiber": 15},
-            "protection": {"stone": 80, "wood": 40, "metal_ore": 20},  # Defensive structure
-            "research": {"wood": 50, "stone": 40, "metal_ore": 15, "plant_fiber": 25},
-            "manufacturing": {"wood": 60, "stone": 50, "metal_ore": 30, "iron_ore": 20},
-            "energy_generation": {"metal_ore": 80, "iron_ore": 60, "coal": 100},
-            "space_exploration": {"iron_ore": 200, "advanced_alloy": 150, "rocket_fuel": 300},
-        }
+        base_amounts = BASE_MATERIALS_BY_PURPOSE
 
         # ERA MULTIPLIERS - Scale building costs for realistic progression
         era_multipliers = {

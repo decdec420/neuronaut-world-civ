@@ -235,6 +235,22 @@ class KnowledgeSystem:
                 return record
         return None
 
+    def readable_names(self) -> None:
+        """Records saved before world/items.py named things as the code does:
+        "How to make heat_water", "Failed: ExperimentMethod.MIX with food, stone".
+        Name them as new ones are ("How to make heated water", "Failed: mix food and stone")."""
+        from world.items import label
+        for record in self.knowledge_records.values():
+            name = record.name
+            if record.knowledge_type == 'recipe' and name.startswith("How to make "):
+                record.name = "How to make " + label(name[len("How to make "):])
+            elif record.knowledge_type == 'cautionary_tale' and name.startswith("Failed: ") and " with " in name:
+                how, _, tried = name[len("Failed: "):].partition(" with ")
+                how = how.split(".")[-1].lower()
+                names = [label(m.strip()) for m in tried.split(",") if m.strip()]
+                record.name = f"Failed: {how} " + (names[0] if len(names) == 1 else
+                                                   ", ".join(names[:-1]) + " and " + names[-1])
+
     def known_by_agent(self, agent_id: str) -> List[KnowledgeRecord]:
         """What this person knows, in the order it came into the world."""
         return [r for r in self.knowledge_records.values() if agent_id in r.known_by]

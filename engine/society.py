@@ -233,6 +233,7 @@ def lab_snapshot(sim) -> Dict:
     first and from what; the newest; who experiments most; and what keeps
     failing, by reason and by the combination tried. In sim time, with ids."""
     from collections import Counter
+    from world.items import icon, label
     engine = sim.experimentation_engine
     by_id = {a.id: a for a in sim.world.agents}
 
@@ -246,11 +247,11 @@ def lab_snapshot(sim) -> Dict:
     def made_from(recipe):
         inputs = (recipe or {}).get("inputs") or {}
         method = str((recipe or {}).get("method") or "").replace("_", " ")
-        parts = " + ".join(f"{q} {m.replace('_', ' ')}" for m, q in sorted(inputs.items()))
+        parts = " + ".join(f"{q} {label(m)}" for m, q in sorted(inputs.items()))
         return f"{method}: {parts}" if method else parts
 
     def row(d):
-        return {"id": d.id, "name": d.name.replace("_", " "), "by": person(d.discovered_by),
+        return {"id": d.id, "name": label(d.name), "item": d.name, "icon": icon(d.name), "by": person(d.discovered_by),
                 "when": when(getattr(d, "tick", None)), "from": made_from(d.recipe),
                 "known_by": len(d.known_by), "used": d.times_used, "kind": d.category.value,
                 "properties": sorted(p.value for p in (d.properties or ()))[:4]}
