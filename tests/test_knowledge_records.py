@@ -19,19 +19,36 @@ def _record(sim, agent, name, kind="cautionary_tale", content=None):
     return sim.knowledge_system.create_knowledge(agent.id, kind, name, content or {"lesson": name})
 
 
-def test_working_something_out_again_is_not_a_new_record():
+def test_knowledge_is_the_worlds_not_a_copy_each():
     sim, roles = make_world()
     a, b = roles["actor"], roles["partner"]
     ks = sim.knowledge_system
-    first = _record(sim, a, "Failed: heat with wood")
-    assert _record(sim, a, "Failed: heat with wood") is first
-    assert _record(sim, b, "Failed: heat with wood") is not first          # someone else's own
+    ks.knowledge_records.clear()
+    first = _record(sim, a, "Failed: heat wood")
+    assert _record(sim, a, "Failed: heat wood") is first
+    assert _record(sim, b, "Failed: heat wood") is first                    # worked it out too: a knower
+    assert first.known_by == {a.id, b.id} and first.original_author == a.id
     clay = {"inputs": {"clay": 2}, "method": "heat", "output": "brick"}
     mud = {"inputs": {"mud": 3}, "method": "dry", "output": "brick"}
     brick = _record(sim, a, "How to make brick", "recipe", clay)
-    assert _record(sim, a, "How to make brick", "recipe", dict(clay)) is brick
+    assert _record(sim, b, "How to make brick", "recipe", dict(clay)) is brick
     assert _record(sim, a, "How to make brick", "recipe", mud) is not brick  # another way of making it
-    assert len([r for r in ks.knowledge_records.values() if r.original_author == a.id]) == 3
+    assert len(ks.knowledge_records) == 3
+
+
+def test_a_world_saved_with_a_copy_each_keeps_one():
+    sim, roles = make_world()
+    a, b = roles["actor"], roles["partner"]
+    ks = sim.knowledge_system
+    ks.knowledge_records.clear()
+    from world.knowledge import KnowledgeRecord
+    from datetime import datetime
+    for i, who in enumerate((a, b)):               # how older versions kept it: a record each
+        ks.knowledge_records[f"r{i}"] = KnowledgeRecord(
+            id=f"r{i}", knowledge_type="technique", name="Gathering wood", content={}, original_author=who.id,
+            creation_date=datetime.now(), transmission_method="oral", known_by={who.id}, original_content={})
+    sim.ensure_newer_systems()
+    assert list(ks.knowledge_records) == ["r0"] and ks.knowledge_records["r0"].known_by == {a.id, b.id}
 
 
 def test_a_teacher_passes_on_what_they_know_and_only_that():
@@ -66,6 +83,12 @@ def test_people_write_down_what_they_know():
     assert result.success, result.message
     doc = next(iter(ks.documents.values()))
     assert doc.knowledge_ids == [mine.id] and mine.transmission_method == "written"
+    # Written once is written: nothing new to write until a learns something
+    from agents.agent import Action, ActionType
+    a.skills.skills["literacy"].level = 0.6        # (practising recomputes it from experience)
+    with quiet():
+        ok, reason = sim._handler_registry.get_handler(ActionType.WRITE).validate(a, Action(ActionType.WRITE))
+    assert not ok and "written down" in reason
 
 
 def test_what_only_the_dead_knew_is_lost_unless_written_down():

@@ -458,7 +458,7 @@ class ConstructionHandler(ActionHandler):
             knowledge_system.create_knowledge(
                 agent.id,
                 "building_method",
-                f"How to build {building.name}",
+                f"How to build a {purpose.replace('_', ' ')} building",   # the know-how, not this one house
                 knowledge_content
             )
 

@@ -839,6 +839,7 @@ class SimulationEngine:
                 agent.lay_to_rest()
         self.lifecycle_manager.forget_with_the_dead()
         self.knowledge_system.readable_names()
+        self.knowledge_system.merge_copies()
         from social.relationships import HISTORY_KEPT
         for rel in self.relationship_manager.relationships.values():
             del rel.history[:-HISTORY_KEPT]

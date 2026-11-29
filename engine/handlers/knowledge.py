@@ -180,6 +180,9 @@ class KnowledgeActionHandler(ActionHandler):
             knowledge_system = self.context.get_system('knowledge_system')
             if not knowledge_system or not knowledge_system.known_by_agent(agent.id):
                 return False, "Nothing you know to write down"
+            # Once you can write, you write what isn't written down yet
+            if agent.skills.get_skill('literacy') >= 0.3 and not knowledge_system.unwritten_known_by(agent.id):
+                return False, "Everything you know is written down"
 
         return True, ""
 
@@ -583,14 +586,15 @@ class KnowledgeActionHandler(ActionHandler):
                 metadata={'action_type': 'write', 'practice': True}
             )
 
-        # Write down 1-3 things you know. (This drew 3 from every record in the
-        # world and wrote only those the writer knew: as the world's knowledge
-        # grew, writing nearly always failed, and no document was ever written.)
-        known = [r.id for r in knowledge_system.known_by_agent(agent.id)]
-        if not known:
+        # Write down 1-3 things you know that nobody has written yet. (This drew
+        # 3 from every record in the world and wrote only those the writer knew:
+        # as the world's knowledge grew, writing nearly always failed, and no
+        # document was ever written.)
+        unwritten = [r.id for r in knowledge_system.unwritten_known_by(agent.id)]
+        if not unwritten:
             return ActionResult(success=False, emotional_impact=0.0,
-                                message="Nothing you know to write down", metadata={'action_type': 'write'})
-        knowledge_ids = random.sample(known, min(3, len(known)))
+                                message="Everything you know is written down", metadata={'action_type': 'write'})
+        knowledge_ids = random.sample(unwritten, min(3, len(unwritten)))
 
         doc = knowledge_system.agent_writes_document(
             agent.id,

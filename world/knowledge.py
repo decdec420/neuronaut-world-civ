@@ -194,12 +194,14 @@ class KnowledgeSystem:
         name: str,
         content: Union[str, Dict, Any]
     ) -> KnowledgeRecord:
-        """Agent creates new knowledge. Working out the same thing again (the
-        same lesson from the same failure, gathering wood once more) is what it
-        already knew, not a new record: a third of a 60-day world's records were
-        such repeats."""
-        same = self._same_knowledge(agent_id, knowledge_type, name, content)
+        """Agent works something out. Knowledge is the world's, not each
+        person's: working out what is already known (gathering wood once more,
+        the same failure someone else had) makes you one of its knowers, not a
+        new record. Each person used to get their own copy of everything, so
+        the store grew with every person who ever lived."""
+        same = self._same_knowledge(knowledge_type, name, content)
         if same is not None:
+            same.known_by.add(agent_id)
             return same
 
         record = KnowledgeRecord(
@@ -215,6 +217,10 @@ class KnowledgeSystem:
         )
 
         self.knowledge_records[record.id] = record
+        index = getattr(self, '_index', None)
+        if index is not None and index[0] == len(self.knowledge_records) - 1:
+            index[1].setdefault(self._what_it_is(knowledge_type, name, content), record.id)
+            self._index = (len(self.knowledge_records), index[1])
         return record
 
     @staticmethod
@@ -227,13 +233,33 @@ class KnowledgeSystem:
                     str(content.get('method')))
         return (knowledge_type, name)
 
-    def _same_knowledge(self, agent_id: str, knowledge_type: str, name: str, content) -> Optional[KnowledgeRecord]:
-        what = self._what_it_is(knowledge_type, name, content)
-        for record in self.knowledge_records.values():
-            if (record.original_author == agent_id and agent_id in record.known_by
-                    and self._what_it_is(record.knowledge_type, record.name, record.original_content) == what):
-                return record
-        return None
+    def _same_knowledge(self, knowledge_type: str, name: str, content) -> Optional[KnowledgeRecord]:
+        """The record of this piece of knowledge, if the world has one (an
+        index by what it is, remade when records come or go)."""
+        index = getattr(self, '_index', None)
+        if index is None or index[0] != len(self.knowledge_records):
+            what_of = {}
+            for rid, record in self.knowledge_records.items():
+                what_of.setdefault(self._what_it_is(record.knowledge_type, record.name, record.original_content), rid)
+            self._index = index = (len(self.knowledge_records), what_of)
+        rid = index[1].get(self._what_it_is(knowledge_type, name, content))
+        return self.knowledge_records.get(rid) if rid is not None else None
+
+    def merge_copies(self) -> int:
+        """Worlds saved when everyone had their own copy of the same knowledge:
+        one record of each, known by all who knew any copy (copies already
+        written into a document stay). Returns how many copies went."""
+        first, gone = {}, []
+        written = self.written_down()
+        for rid, record in list(self.knowledge_records.items()):
+            what = self._what_it_is(record.knowledge_type, record.name, record.original_content)
+            keep = first.setdefault(what, rid)
+            if keep != rid and rid not in written:
+                self.knowledge_records[keep].known_by |= record.known_by
+                del self.knowledge_records[rid]
+                gone.append(rid)
+        self._index = None
+        return len(gone)
 
     def readable_names(self) -> None:
         """Records saved before world/items.py named things as the code does:
@@ -250,6 +276,7 @@ class KnowledgeSystem:
                 names = [label(m.strip()) for m in tried.split(",") if m.strip()]
                 record.name = f"Failed: {how} " + (names[0] if len(names) == 1 else
                                                    ", ".join(names[:-1]) + " and " + names[-1])
+        self._index = None
 
     def known_by_agent(self, agent_id: str) -> List[KnowledgeRecord]:
         """What this person knows, in the order it came into the world."""
@@ -264,6 +291,11 @@ class KnowledgeSystem:
         return any(teacher_id in r.known_by and pupil_id not in r.known_by
                    for r in self.knowledge_records.values())
 
+    def unwritten_known_by(self, agent_id: str) -> List[KnowledgeRecord]:
+        """What this person knows that nobody has written down yet."""
+        written = self.written_down()
+        return [r for r in self.knowledge_records.values() if agent_id in r.known_by and r.id not in written]
+
     def written_down(self) -> Set[str]:
         return {kid for doc in self.documents.values() for kid in doc.knowledge_ids}
 
@@ -277,6 +309,7 @@ class KnowledgeSystem:
                 if kid not in written and not any(is_alive(a) for a in r.known_by)]
         for kid in lost:
             del self.knowledge_records[kid]
+        self._index = None
         self.lost_with_the_dead = getattr(self, 'lost_with_the_dead', 0) + len(lost)
         return len(lost)
 
