@@ -20,6 +20,7 @@ the living); those days are marked as pieced together.
 Served at GET /annals (engine/annals.py annals_view) for the Chronicle tab.
 """
 
+import re
 from collections import Counter
 from typing import Dict, List, Optional, Tuple
 
@@ -160,7 +161,15 @@ class Annals:
         self.started_tick = tick
         self._actions_at_dawn = Counter(getattr(sim, 'action_successes', {}))
         founders = [a for a in sim.world.agents if not (a.mother_id or a.father_id)]
-        if tick < TICKS_PER_DAY:
+        scenario = getattr(sim, 'scenario', None)
+        if tick < TICKS_PER_DAY and scenario:
+            # A scenario: each society comes ashore (world/scenarios.py)
+            for society in scenario.get('societies', []):
+                people = [a for a in founders if getattr(a, 'society', None) == society['name']]
+                where = society['landing'] if isinstance(society['landing'], str) else "where they chose"
+                self.add(0, 'began', f"The {society['name']} came ashore in the {where}, {len(people)} of them"
+                         + (f": {society['about']}" if society.get('about') else ""), people)
+        elif tick < TICKS_PER_DAY:
             dawn = getattr(getattr(sim, 'knowhow', None), 'active', False)
             self.add(0, 'began', (f"{len(founders)} people woke at the dawn of time, knowing only what comes "
                                   f"with being human" if dawn else
@@ -328,6 +337,12 @@ class Annals:
                     self.add(tick, 'revolution', text, [leader, old], ref)
                 elif kind == 'collapsed':
                     self.add(tick, 'fell', f"{gov.name} fell", [], ref)
+                elif kind == 'succeeded':
+                    heir, gone = n('who'), n('after')
+                    self.add(tick, 'elected', f"{heir[1]} took {gone[1]}'s place at the head of {gov.name}",
+                             [heir, gone], ref)
+                elif kind == 'ended':
+                    self.add(tick, 'fell', f"{gov.name} ended: its last citizen, {n('who')[1]}, died", [n('who')], ref)
                 elif kind == 'taxes':
                     by = n('by')
                     self.add(tick, 'taxes', f"{by[1]} collected {d.get('amount')} coins in taxes for {gov.name}", [by], ref)
@@ -579,6 +594,9 @@ def village_now(sim, age: Optional[str] = None) -> Dict:
         "governments": sum(1 for g in gm.governments.values() if getattr(g, 'active', True)) if gm else 0,
         "faiths": sum(1 for f in religion.religions.values() if f.followers) if religion else 0,
         "season": getattr(sim.world.time, 'season', None),
+        # In a scenario, each society's people (world/scenarios.py)
+        "societies": dict(Counter(getattr(a, 'society', None) for a in alive if getattr(a, 'society', None)))
+        if getattr(sim, 'scenario', None) else None,
     }
 
 
@@ -757,9 +775,13 @@ def _chapter(days: List[Dict], start: int, end: int, people_of: Dict[int, Option
     highlights = sorted((h for h in happenings if (h["w"] >= 4 or h.get("first"))
                          and not (h["kind"] == 'died' and h["tick"] in struck)),   # told in the disaster's line
                         key=lambda h: (-h["w"], h["tick"]))[:8]
+    story, people, refs = _chapter_story(days, happenings, counts,
+                                         people_of[counted[0]["day"]] if counted else None,
+                                         people_of[counted[-1]["day"]] if counted else None)
     return {
         "from": start, "to": end,
-        "title": top["text"] if top else "Quiet days",
+        "title": re.sub(r" near \(\d+, \d+\)", "", top["text"]) if top else "Quiet days",
+        "story": story, "people": people, "refs": refs,
         "born": counts.get('born', 0), "died": counts.get('died', 0), "couples": counts.get('coupled', 0),
         "people_start": people_of[counted[0]["day"]] if counted else None,
         "people_end": people_of[counted[-1]["day"]] if counted else None,
@@ -767,6 +789,117 @@ def _chapter(days: List[Dict], start: int, end: int, people_of: Dict[int, Option
         "taught": counts.get('taught', 0), "inventions": counts.get('invention', 0),
         "highlights": [_happening_view(h) for h in sorted(highlights, key=lambda h: h["tick"])],
     }
+
+
+def _ref_label(sim, ref: Dict) -> Optional[str]:
+    """The name of what a happening is about (know-how, government, faith...), as the world calls it now."""
+    kind, rid = ref.get("kind"), ref.get("id")
+    try:
+        if kind == "knowhow":
+            from world.knowhow import KNOWHOW
+            return KNOWHOW[rid].label if rid in KNOWHOW else None
+        if kind == "government":
+            g = sim.governance_manager.governments.get(rid)
+            return g.name if g else None
+        if kind == "faith":
+            f = sim.religion.religions.get(rid)
+            return f.name if f else None
+        if kind == "building":
+            b = sim.dynamic_building_system.buildings.get(rid)
+            return b.name if b else None
+        if kind == "invention":
+            i = sim.innovation_manager.innovations.get(rid)
+            return i.name if i else None
+    except AttributeError:
+        return None
+    return None
+
+
+def _lead(text: str) -> str:
+    """'A major tsunami struck' -> 'a major tsunami struck' mid-sentence; names keep their capital."""
+    first = text.split(" ", 1)[0]
+    return text[0].lower() + text[1:] if first in ("A", "An", "The") else text
+
+
+def _chapter_story(days: List[Dict], happenings: List[Dict], counts: Counter,
+                   start_people: Optional[int], end_people: Optional[int]):
+    """A chapter told as a few paragraphs: how the numbers moved and why,
+    what was worked out first and by whom, what was founded and fell, the
+    disasters, who were at the heart of it, and what was lost. Returns
+    (paragraphs, people named, other things named) so every name opens."""
+    by_kind: Dict[str, List[Dict]] = {}
+    for h in happenings:
+        by_kind.setdefault(h["kind"], []).append(h)
+    named: Dict[str, str] = {}
+    refs: Dict[str, Dict] = {}
+
+    def note(h):
+        for pid, name in h["people"]:
+            named.setdefault(pid, name)
+        if h.get("ref") and h["ref"].get("kind") != "agent":
+            refs.setdefault(h["ref"]["id"], h["ref"])
+
+    paras = []
+    # The people: how many, and why it changed
+    born, died = counts.get('born', 0), counts.get('died', 0)
+    if start_people is not None and end_people is not None:
+        move = ("grew" if end_people > start_people else "shrank" if end_people < start_people else "held")
+        line = (f"The village {move} from {start_people} to {end_people} people: {born} born and {died} died"
+                if move != "held" else f"The village held at {end_people} people: {born} born and {died} died")
+        causes = Counter(h["text"].split(" died ", 1)[-1].split(" at ")[0] for h in by_kind.get('died', []))
+        if causes:
+            line += " (" + ", ".join(f"{n} {c}" for c, n in causes.most_common(3)) + ")"
+        couples = counts.get('coupled', 0)
+        if couples:
+            line += f"; {couples} new {'couple' if couples == 1 else 'couples'} formed"
+        paras.append(line + ".")
+    # What was worked out, founded, fought and suffered
+    import re
+    plain = lambda text: re.sub(r" near \(\d+, \d+\)", "", text)        # where on the map: the map shows it
+    told = []
+    many = {'government': ("governments were founded", "founded"), 'faith': ("faiths were founded", "founded a faith:"),
+            'first_knowhow': ("things were worked out for the first time", "worked out")}
+    for kind in ('age', 'first_knowhow', 'lost', 'disaster', 'war', 'government', 'faith', 'revolution', 'fell', 'war_end'):
+        hs = sorted(by_kind.get(kind, []), key=lambda h: h["tick"])
+        for h in hs:
+            note(h)
+        if len(hs) >= 3 and kind in many:
+            what, verb = many[kind]
+            items = [f"{h['text'].split(' ' + verb + ' ', 1)[-1].split(',')[0].replace(', the first in the world', '')}"
+                     f" ({h['people'][0][1] if h['people'] else 'someone'}, day {_day(h['tick'])})" for h in hs[:6]]
+            told.append(f"{len(hs)} {what}: " + "; ".join(items) + (f"; and {len(hs) - 6} more" if len(hs) > 6 else ""))
+        else:
+            told += [f"On day {_day(h['tick'])}, {_lead(plain(h['text']))}" for h in hs[:4]]
+    if told:
+        paras.append(". ".join(t.rstrip('.') for t in told) + ".")
+    # Who were at the heart of it: the most that happened to and through them
+    weight: Counter = Counter()
+    for h in happenings:
+        for i, (pid, name) in enumerate(h["people"]):
+            weight[(pid, name)] += h["w"] * (1.0 if i == 0 else 0.5)
+    heart = [k for k, w in weight.most_common(4) if w >= 4]
+    if heart:
+        bits = []
+        for pid, name in heart:
+            theirs = [h for h in happenings if h["people"] and h["people"][0][0] == pid and h["w"] >= 3
+                      and h["kind"] not in ('role', 'first') and h["text"].startswith(name + " ")]
+            deeds = "; ".join(plain(h["text"][len(name) + 1:]) for h in sorted(theirs, key=lambda h: (-h["w"], h["tick"]))[:2])
+            bits.append(f"{name}" + (f" ({deeds})" if deeds else ""))
+            named.setdefault(pid, name)
+        paras.append("At the heart of these days: " + ", ".join(bits) + ".")
+    # The rest, in numbers
+    small = []
+    for key in ('taught', 'invention', 'law', 'gathering', 'celebration', 'converted', 'came_of_age', 'mended'):
+        n = counts.get(key, 0)
+        if n and key in COUNT_WORDS:
+            one, many = COUNT_WORDS[key]
+            small.append(f"{n} {one if n == 1 else many}")
+    if small:
+        paras.append("Also: " + ", ".join(small) + ".")
+    for h in happenings:
+        if h["w"] >= 4 or h.get("first"):
+            note(h)
+    return paras, [{"id": i, "name": n} for i, n in named.items()], list(refs.values())
 
 
 def _tree(by_id, agent, depth: int = 0) -> Dict:
@@ -957,12 +1090,25 @@ def annals_view(sim, since_day: Optional[int] = None, before_day: Optional[int] 
         else:
             population.append({"day": today, "people": alive, "born": 0, "died": 0})
 
+    # The moments the population chart marks: firsts, new ages, deadly
+    # disasters, wars, faiths founded (a chart of numbers alone says nothing
+    # of why they rose or fell)
+    marks = []
+    for r in records:
+        for h in r["happenings"]:
+            if (h["kind"] in ('first_knowhow', 'age', 'war', 'lost') or (h["kind"] == 'disaster' and h.get("toll"))
+                    or (h["kind"] == 'faith' and h["w"] >= 3) or (h["kind"] == 'born' and h.get("first"))):
+                marks.append({"day": r["day"], "kind": h["kind"], "text": h["text"]})
+
     chapters = []
     for start in range(1, today + 1, DAYS_PER_CHAPTER):
         end = min(start + DAYS_PER_CHAPTER - 1, today)
         inside = [r for r in records if start <= r["day"] <= end]
         if inside:
             chapters.append(_chapter(inside, start, end, people_of))
+    for c in chapters:
+        c["refs"] = [dict(r, label=_ref_label(sim, r)) for r in c["refs"]]
+        c["refs"] = [r for r in c["refs"] if r["label"]]
 
     shown = [r for r in records if before_day is None or r["day"] < before_day]
     shown = shown[-max(1, min(days, 60)):]
@@ -971,6 +1117,7 @@ def annals_view(sim, since_day: Optional[int] = None, before_day: Optional[int] 
         "tick": now, "today": today,
         "began": {"tick": annals.started_tick if annals else None, "pieced_before": pieced_before},
         "population": population,
+        "marks": marks[-40:],
         "chapters": chapters,
         "days": [dict(_day_view(r, pieced_before, people_of.get(r["day"])), voices=voices.get(r["day"], []))
                  for r in reversed(shown)],

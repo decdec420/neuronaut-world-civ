@@ -167,6 +167,37 @@ class GovernanceManager:
 
         return government
 
+    def person_died(self, agent_id: str, is_alive, note: bool = True) -> None:
+        """A citizen's death: they leave its rolls (and council). If they led
+        it, it passes on: in a democracy or council to whoever of the living
+        has most standing until an election chooses (one opens now); in a
+        chiefdom or oligarchy to whoever has most standing. A government with
+        nobody alive left in it ends. (The dead stayed on the rolls and kept
+        leading: in a 60-day world 6 of 10 "active" governments were led by
+        someone dead, several with only the dead as citizens.)"""
+        for gov in sorted(self.governments.values(), key=lambda g: g.id):
+            if agent_id not in gov.citizens and gov.leader_id != agent_id:
+                continue
+            gov.citizens.discard(agent_id)
+            gov.council_ids.discard(agent_id)
+            if not getattr(gov, 'active', True):
+                continue
+            living = sorted(c for c in gov.citizens if is_alive(c))
+            if not living:
+                gov.active = False
+                if note:
+                    self.note(gov, 'ended', who=agent_id)
+                continue
+            if gov.leader_id == agent_id:
+                heir = max(living, key=lambda c: (self.political_power.get(c, 0.0), c))
+                gov.leader_id = heir
+                gov.council_ids.discard(heir)
+                if note:
+                    self.note(gov, 'succeeded', who=heir, after=agent_id)
+                if gov.government_type in (GovernmentType.DEMOCRACY, GovernmentType.COUNCIL):
+                    self.hold_election(gov.id, "leader", self.ELECTION_OPEN_FOR, self.now())
+        self.political_power.pop(agent_id, None)
+
     def agent_joins_government(self, agent_id: str, government_id: str) -> bool:
         """Agent joins a government"""
         if government_id not in self.governments:

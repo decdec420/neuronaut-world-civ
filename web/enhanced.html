@@ -1104,6 +1104,13 @@
         .detail-item { background: #0f172a; border-radius: 6px; padding: 7px 10px; margin-bottom: 5px; font-size: 13px; }
         .detail-item-note { font-size: 11px; color: #94a3b8; margin-top: 2px; }
         .detail-item-icon { display: inline-block; width: 22px; font-size: 15px; }
+        .life-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+        .life-legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+        .life-legend b { color: #e2e8f0; margin-right: 4px; font-weight: 400; }
+        .life-tip { position: absolute; z-index: 5; max-width: 260px; white-space: pre-line; background: #0b1220; border: 1px solid #334155;
+                    border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #e2e8f0; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+        .detail-bar { height: 4px; background: #1e293b; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+        .detail-bar > div { height: 100%; background: linear-gradient(90deg, #8b5cf6, #3b82f6); border-radius: 2px; }
         .detail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .detail-chip { display: inline-flex; align-items: center; gap: 5px; background: #111827; border: 1px solid #334155;
                        border-radius: 8px; padding: 4px 9px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
@@ -1218,6 +1225,9 @@
             <div class="tab-panel active" id="world-view">
                 <h2 style="margin-bottom: 15px;">🌍 The Village</h2>
                 <p style="color: #94a3b8; margin-bottom: 20px;">What is happening now. Nobody here is scripted: each person chooses what to do from their own needs, nature, memories and the people around them. Open anyone or anything to see more.</p>
+
+                <!-- A world begun from a scenario: how each society is doing (GET /scenario) -->
+                <div id="scenario-board" style="display: none; margin-bottom: 20px;"></div>
 
                 <!-- CRITICAL METRICS HERO BAR (2025 Dashboard Best Practices) -->
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 20px; border-radius: 12px; border: 2px solid #334155;">
@@ -1406,8 +1416,8 @@
                             </div>
 
                             <!-- Graph Canvas -->
-                            <div style="background: rgba(0,0,0,0.3); border-radius: 8px; padding: 16px; position: relative;">
-                                <canvas id="population-graph" width="800" height="300" style="width: 100%; height: 300px;"></canvas>
+                            <div style="background: #0f172a; border-radius: 8px; padding: 14px; position: relative;">
+                                <div id="population-life-chart"></div>
                             </div>
 
                             <!-- Death Causes Breakdown -->
@@ -2268,7 +2278,7 @@
                 <!-- THEIR AGE, BY WHAT THEY KNOW (GET /knowhow) -->
                 <div class="card" style="margin-bottom: 20px;">
                     <h3 style="margin: 0 0 6px;">🧭 Their age, by what they know</h3>
-                    <div style="font-size: 12px; color: #64748b; margin-bottom: 12px;">The latest human age whose mark someone alive knows how to make. If the last one who knows dies untaught, the age slips back.</div>
+                    <div style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Named for the latest human age whose mark someone alive knows. Know-how is a tree, not a ladder, so a people can reach the ages in another order than ours. If the last one who knows dies untaught, the age slips back.</div>
                     <div id="tech-knowhow-age" style="font-size: 22px; font-weight: 800; color: #f8fafc; margin-bottom: 10px;">…</div>
                     <div id="tech-age-ladder" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;"></div>
                     <h4 style="margin: 0 0 8px; color: #a78bfa; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">Within reach next</h4>
@@ -3537,6 +3547,7 @@
                                 <div style="font-size: 12px; color: #94a3b8; margin-bottom: 4px;">
                                     ${agent.age}y ${emotionIcon} ${agent.gender || 'unknown'}
                                 </div>
+                                ${agent.society ? `<div style="font-size: 11px; font-weight: 700; color: ${escHtml((window.__societyColors || {})[agent.society] || '#94a3b8')}; margin-bottom: 2px;">● ${escHtml(agent.society)}</div>` : ''}
                                 ${agent.status ? `<div style="font-size: 10px; color: #fbbf24; font-weight: 600; text-transform: capitalize;">👑 ${(agent.status * 100).toFixed(0)}% Status</div>` : ''}
                                 ${agent.job_title
                                     ? `<div class="agent-job" style="font-size: 11px; color: #6ee7b7; font-weight: 600;">🧰 ${agent.job_title}</div>`
@@ -4929,12 +4940,26 @@
                 if (!response.ok) return;
                 const data = await response.json();
                 setTextSafe('tech-knowhow-age', data.active ? data.age : 'A settlers\' world: they arrived knowing everything');
-                $safe('tech-age-ladder').liveHTML = (data.ages || []).map(a => `
-                    <div title="${escHtml(a.marks.join(' or '))}; humans: ${escHtml(a.humans)}" style="padding: 6px 10px; border-radius: 6px; font-size: 12px;
+                // The path this world took: the ages in the order it reached them, then the
+                // ones still ahead with what each needs. (In humanity's order, a world that
+                // wrote before it smelted showed "Age of Metal: not yet" between two it had.)
+                const ages = data.ages || [];
+                const reached = ages.filter(a => a.first_day).sort((x, y) => x.first_tick - y.first_tick);
+                const ahead = ages.filter(a => !a.first_day);
+                const ageChip = a => `
+                    <div title="${escHtml(a.marks.join(' or '))}; humans: ${escHtml(a.humans)}" style="padding: 6px 10px; border-radius: 6px; font-size: 12px; max-width: 260px;
                          background: ${a.now ? '#14532d' : a.first_day ? '#450a0a' : '#1e293b'}; border: 1px solid ${a.now ? '#22c55e' : a.first_day ? '#ef4444' : '#334155'}; color: ${a.now ? '#dcfce7' : '#94a3b8'};">
                         <div style="font-weight: 700;">${escHtml(a.name)}</div>
-                        <div style="font-size: 10px;">${a.first_day ? `reached day ${escHtml(a.first_day)}${a.now ? '' : ', since lost'}` : 'not yet'} · humans ${escHtml(a.humans)}</div>
-                    </div>`).join('');
+                        <div style="font-size: 10px;">${a.first_day ? `day ${escHtml(a.first_day)}${a.now ? '' : ', since lost'}` : escHtml((a.needs || []).join('; ') || 'not yet')}</div>
+                        <div style="font-size: 10px; color: ${a.now ? '#86efac' : '#64748b'};">humans: ${escHtml(a.humans)}</div>
+                    </div>`;
+                const arrow = '<div style="align-self: center; color: #475569; font-size: 14px;">→</div>';
+                $safe('tech-age-ladder').liveHTML = !data.active ? '' : `
+                    <div style="width: 100%; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">The path they took</div>
+                    ${reached.length ? reached.map(ageChip).join(arrow) : emptyNote('No age reached yet: nobody has made a stone tool or a fire')}
+                    ${ahead.length ? `<div style="width: 100%; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 6px;">Still ahead (in humanity's order)</div>
+                    ${ahead.map(ageChip).join('')}` : ''}
+                    ${data.path_note ? `<div style="width: 100%; font-size: 12px; color: #cbd5e1; background: #0f172a; border-left: 3px solid #a78bfa; padding: 8px 10px; border-radius: 4px; margin-top: 6px;">${escHtml(data.path_note)}</div>` : ''}`;
                 const frontier = data.frontier || [];
                 $safe('tech-frontier').liveHTML = frontier.length === 0 ? emptyNote(data.active ? 'Nothing new is within reach until something else is learned' : 'Nothing left to learn')
                     : frontier.map(f => `
@@ -5334,8 +5359,36 @@
             } catch (error) { /* not connected */ }
         }
 
+        async function loadScenarioList() {
+            try {
+                const list = (await (await fetch('/scenarios')).json()).scenarios || [];
+                $safe('scenario-list').innerHTML = list.length ? list.map(sc => `
+                    <div style="background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; display: flex; gap: 12px; align-items: center;">
+                        <div style="flex: 1;">
+                            <div style="font-weight: 700; color: #f1f5f9;">${escHtml(sc.name)}
+                                <span style="font-weight: 400; color: #94a3b8; font-size: 12px;">· ${sc.societies.map(x => `<span style="color: ${escHtml(x.color)};">${escHtml(x.name)}</span> (${escHtml(x.people)})`).join(' vs ')}</span></div>
+                            <div style="font-size: 12px; color: #94a3b8; margin-top: 3px;">${escHtml(sc.about)}</div>
+                        </div>
+                        <button onclick="beginScenario('${escHtml(sc.id)}', '${escHtml(sc.name).replace(/'/g, '')}')" style="background: #8b5cf6; border: none; padding: 10px 16px; border-radius: 8px; color: white; font-weight: 700; cursor: pointer;">Begin</button>
+                    </div>`).join('') : '<div style="color: #64748b;">No scenarios in scenarios/</div>';
+            } catch (error) { /* not connected */ }
+        }
+        async function beginScenario(id, name) {
+            if (!confirm(`Begin "${name}"? The world running now is saved first; you can load it again from the list below.`)) return;
+            try {
+                const response = await controlFetch('/scenarios/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario: id }) });
+                const result = await response.json();
+                if (!response.ok) { alert('Could not begin it: ' + (result.detail || response.status)); return; }
+                closeSaveLoadModal();
+                location.reload();
+            } catch (error) {
+                alert('Could not begin the scenario');
+            }
+        }
+
         async function loadSavesList() {
             showWorldOrigin();
+            loadScenarioList();
             try {
                 const response = await fetch('/saves');
                 const data = await response.json();
@@ -6248,7 +6301,7 @@
         // The page is read from disk on every load; the server keeps running
         // the code it started with. After a `git pull` without a restart, the
         // old server sends nothing to open (no ids, no /details), so say so.
-        const DASHBOARD_API = 15;          // api/server.py DASHBOARD_API
+        const DASHBOARD_API = 16;          // api/server.py DASHBOARD_API
         let staleDismissed = false;
         function dismissStaleBanner() {
             staleDismissed = true;
@@ -6873,7 +6926,7 @@
             }
 
             container.innerHTML = spotlight.map(agent => `
-                <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 2px solid #334155; cursor: pointer;" onclick="openAgentProfile('${agent.id}')">
+                <div style="background: #0f172a; padding: 12px; border-radius: 8px; border: 2px solid #334155; cursor: pointer;" ${openAttr('agent', agent.id)}>
                     <div style="font-weight: 700; color: #a78bfa; margin-bottom: 6px;">${agent.name}</div>
                     <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">⚙️ ${agent.current_action}</div>
                     <div style="font-size: 11px; color: #94a3b8;">❤️ ${(agent.health || 100).toFixed(0)}%</div>
@@ -6954,20 +7007,34 @@
         // ============================================
         // POPULATION GRAPH - Track births/deaths over time
         // ============================================
+        let populationPanelAt = 0;
+        async function refreshPopulationPanel() {
+            if (Date.now() - populationPanelAt < 10000) return;
+            populationPanelAt = Date.now();
+            try {
+                const response = await fetch('/annals?days=1');
+                if (!response.ok) return;
+                const a = await response.json();
+                const pop = a.population || [];
+                const today = pop[pop.length - 1] || {};
+                setTextSafe('pop-births', pop.reduce((n, p) => n + (p.born || 0), 0));
+                setTextSafe('pop-deaths', pop.reduce((n, p) => n + (p.died || 0), 0));
+                setTextSafe('pop-births-today', today.born || 0);
+                setTextSafe('pop-deaths-today', today.died || 0);
+                const el = $safe('population-life-chart');
+                if (el) el.liveHTML = lifeChart(pop, a.marks, el.clientWidth);
+            } catch (error) { /* not connected */ }
+        }
         function updatePopulationGraph(data) {
             if (!data.population) return;
 
             const popData = data.population;
 
-            // Update summary stats
-            document.getElementById('pop-current').textContent = popData.current_population || 0;
-            document.getElementById('pop-births').textContent = popData.total_agents_created - popData.current_population;
-            document.getElementById('pop-deaths').textContent = popData.total_deaths || 0;
-            document.getElementById('pop-births-today').textContent = popData.births_today || 0;
-            document.getElementById('pop-deaths-today').textContent = popData.deaths_today || 0;
-
-            // Draw the graph
-            drawPopulationGraph(popData.history || []);
+            // The people alive now; births, deaths and the chart come from the
+            // annals (this showed "births" as everyone created minus the living,
+            // which is the number of the dead: births always equalled deaths)
+            setTextSafe('pop-current', popData.current_population || 0);
+            refreshPopulationPanel();
 
             // Update death causes if any
             if (popData.death_causes && Object.keys(popData.death_causes).length > 0) {
@@ -6994,136 +7061,6 @@
                         `;
                     }).join('');
             }
-        }
-
-        function drawPopulationGraph(history) {
-            const canvas = document.getElementById('population-graph');
-            if (!canvas || !history || history.length === 0) return;
-
-            const ctx = canvas.getContext('2d');
-            const width = canvas.width;
-            const height = canvas.height;
-
-            // Clear canvas
-            ctx.clearRect(0, 0, width, height);
-
-            // If only one data point, show message
-            if (history.length < 2) {
-                ctx.fillStyle = '#64748b';
-                ctx.font = '14px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('Collecting population data...', width / 2, height / 2);
-                return;
-            }
-
-            // Calculate bounds
-            const maxPop = Math.max(...history.map(h => h.alive), 1);
-            const maxDay = Math.max(...history.map(h => h.day), 1);
-            const padding = 40;
-
-            // Draw grid lines
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 1;
-
-            // Horizontal grid lines
-            for (let i = 0; i <= 5; i++) {
-                const y = padding + (height - 2 * padding) * (i / 5);
-                ctx.beginPath();
-                ctx.moveTo(padding, y);
-                ctx.lineTo(width - padding, y);
-                ctx.stroke();
-
-                // Y-axis labels
-                const popValue = Math.round(maxPop * (1 - i / 5));
-                ctx.fillStyle = '#64748b';
-                ctx.font = '10px monospace';
-                ctx.textAlign = 'right';
-                ctx.fillText(popValue, padding - 5, y + 4);
-            }
-
-            // Draw population line
-            ctx.strokeStyle = '#3b82f6';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const y = padding + ((height - 2 * padding) * (1 - point.alive / maxPop));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw births line
-            ctx.strokeStyle = '#10b981';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const births = point.births || 0;
-                const y = padding + ((height - 2 * padding) * (1 - births / Math.max(maxPop / 4, 1)));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw deaths line
-            ctx.strokeStyle = '#ef4444';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-
-            history.forEach((point, i) => {
-                const x = padding + ((width - 2 * padding) * (point.day / maxDay));
-                const deaths = point.deaths || 0;
-                const y = padding + ((height - 2 * padding) * (1 - deaths / Math.max(maxPop / 4, 1)));
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            });
-
-            ctx.stroke();
-
-            // Draw legend
-            const legendY = height - 10;
-            const legendItems = [
-                { color: '#3b82f6', label: 'Population' },
-                { color: '#10b981', label: 'Births' },
-                { color: '#ef4444', label: 'Deaths' }
-            ];
-
-            let legendX = padding;
-            legendItems.forEach(item => {
-                ctx.fillStyle = item.color;
-                ctx.fillRect(legendX, legendY - 8, 12, 12);
-
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '11px monospace';
-                ctx.textAlign = 'left';
-                ctx.fillText(item.label, legendX + 16, legendY);
-
-                legendX += 100;
-            });
-
-            // X-axis label (Day)
-            ctx.fillStyle = '#64748b';
-            ctx.font = '11px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(`Day ${maxDay}`, width - padding - 20, height - padding + 20);
-            ctx.fillText('Day 1', padding + 20, height - padding + 20);
         }
 
         // ============================================
@@ -7365,7 +7302,10 @@
         animateWorld();
 
         // AGENT PROFILE MODAL FUNCTIONS
-        async function openAgentProfile(agentId) {
+        // One profile: the panel (engine/details.py agent). The old full-profile
+        // window showed the same person a second, different way.
+        function openAgentProfile(agentId) { openDetail('agent', agentId); }
+        async function openAgentProfileWindow(agentId) {
             const modal = document.getElementById('agent-modal');
             modal.classList.add('active');
 
@@ -8173,6 +8113,88 @@
         function emptyNote(text) {
             return `<div style="text-align: center; color: #64748b; padding: 30px;">${escHtml(text)}</div>`;
         }
+        // ===== SCENARIO: societies on an island (GET /scenario) =====
+        window.__societyColors = {};
+        function societyChart(series, societies) {
+            if (!series || series.length < 2) return '';
+            const W = 560, H = 120, P = 6;
+            const top = Math.max(1, ...series.map(d => Math.max(0, ...Object.values(d.people))));
+            const x = i => P + (W - 2 * P) * i / (series.length - 1);
+            const y = n => H - P - (H - 2 * P) * n / top;
+            const lines = societies.map(s => {
+                const pts = series.map((d, i) => `${x(i).toFixed(1)},${y(d.people[s.name] || 0).toFixed(1)}`).join(' ');
+                return `<polyline points="${pts}" fill="none" stroke="${escHtml(s.color)}" stroke-width="2.5" stroke-linejoin="round"/>`;
+            }).join('');
+            return `<svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: 120px; display: block;" role="img" aria-label="People of each society by day">
+                <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="#334155"/>${lines}</svg>
+                <div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748b;"><span>day ${escHtml(series[0].day)}</span><span>${escHtml(top)} people at most</span><span>day ${escHtml(series[series.length - 1].day)}</span></div>`;
+        }
+        function societyCard(s) {
+            const links = (list, kind) => list.length ? list.map(g => `${dlink(kind, g.id, g.name)} <span style="color: #64748b;">(${escHtml(g.people)})</span>`).join(', ') : '<span style="color: #64748b;">none</span>';
+            const stat = (label, value) => `<div><div style="font-size: 20px; font-weight: 700; color: #f1f5f9;">${escHtml(value)}</div><div style="font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">${escHtml(label)}</div></div>`;
+            return `<div style="background: #0f172a; border: 2px solid ${escHtml(s.color)}; border-radius: 12px; padding: 14px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: ${escHtml(s.color)}; display: inline-block;"></span>
+                    <strong style="font-size: 17px; color: #f1f5f9;">${escHtml(s.name)}</strong>
+                    <span style="font-size: 12px; color: #94a3b8;">landed in the ${escHtml(typeof s.landing === 'string' ? s.landing : 'place they chose')}, ${escHtml(s.arrived)} of them</span>
+                </div>
+                ${s.about ? `<div style="font-size: 12px; color: #94a3b8; margin-bottom: 10px;">${escHtml(s.about)}</div>` : ''}
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-bottom: 10px;">
+                    ${stat('people', s.people)}${stat('born', s.born)}${stat('died', s.died)}${stat('generations', s.generations)}
+                    ${stat('homes', s.homes)}${stat('couples', s.couples)}${stat('buildings', s.buildings)}${stat('inventions', s.inventions)}
+                </div>
+                <div style="font-size: 12px; color: #cbd5e1; line-height: 1.7;">
+                    <div><span style="color: #94a3b8;">Governments now:</span> ${links(s.governments, 'government')}${s.without_government ? ` <span style="color: #64748b;">· ${escHtml(s.without_government)} with none</span>` : ''}</div>
+                    <div><span style="color: #94a3b8;">Faiths now:</span> ${links(s.faiths, 'faith')}${s.without_faith ? ` <span style="color: #64748b;">· ${escHtml(s.without_faith)} with none</span>` : ''}</div>
+                    ${s.knows ? `<div><span style="color: #94a3b8;">Knows how to:</span> ${s.knows.length ? escHtml(s.knows.join(', ')) : 'only what comes with being human'}</div>` : ''}
+                    <div><span style="color: #94a3b8;">Mixing:</span> ${escHtml(s.partners_from_elsewhere)} with a partner from another people, ${escHtml(s.children_of_two_peoples)} children of two peoples</div>
+                </div>
+            </div>`;
+        }
+        // Trades between people (GET /society economy.ledger): barter until
+        // someone mints coins; who gave what to whom, the goods, the traders
+        function tradesHTML(l) {
+            if (!l) return '';
+            if (!l.total) return `<div style="font-size: 12px; color: #64748b; margin-top: 10px;">No trades yet. People trade when they choose to: goods for goods, or coins once someone has minted them.</div>`;
+            const thing = t => t ? `${escHtml(t.qty)} ${escHtml(t.icon)} ${dlink('item', t.item, t.label)}` : '';
+            const row = t => `<div style="display: flex; gap: 8px; font-size: 12px; color: #e2e8f0; padding: 4px 0; border-bottom: 1px solid #1e293b;">
+                    <span style="color: #64748b; min-width: 82px;">day ${escHtml(t.day)}, ${String(t.hour).padStart(2, '0')}:00</span>
+                    <span>${dlink('agent', t.buyer.id, t.buyer.name)} gave ${t.gave ? thing(t.gave) : `${escHtml(t.coins)} coins`} to ${dlink('agent', t.seller.id, t.seller.name)} for ${thing(t.got)}</span></div>`;
+            return `<div style="margin-top: 12px;">
+                <div style="font-size: 13px; color: #e2e8f0; margin-bottom: 6px;"><strong>${escHtml(l.total)}</strong> trades: ${escHtml(l.barters)} barters (goods for goods), ${escHtml(l.for_coins)} for coins${l.for_coins ? ` (${escHtml(l.coins_paid)} coins paid)` : ''}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px;">Most traded</div>
+                <div class="detail-chips">${l.goods.map(g => `<span class="detail-chip" ${openAttr('item', g.item)}>${escHtml(g.icon)} <span>${escHtml(g.label)}</span><b>${escHtml(g.units)}</b></span>`).join('')}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px;">Who trades most</div>
+                <div style="font-size: 12px; color: #e2e8f0;">${l.traders.map(p => `${dlink('agent', p.id, p.name)} <span style="color: #64748b;">(${escHtml(p.trades)})</span>`).join(', ')}</div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px;">Latest trades</div>
+                ${l.recent.map(row).join('')}
+            </div>`;
+        }
+
+        async function fetchScenario() {
+            try {
+                const response = await fetch('/scenario');
+                if (!response.ok) return;
+                const v = await response.json();
+                const board = $safe('scenario-board');
+                if (!board) return;
+                if (!v.active) { board.style.display = 'none'; window.__societyColors = {}; return; }
+                window.__societyColors = Object.fromEntries(v.societies.map(s => [s.name, s.color]));
+                board.style.display = '';
+                board.liveHTML = `<div style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #334155; border-radius: 12px; padding: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+                        <h3 style="margin: 0; color: #f1f5f9; font-size: 20px;">${v.societies.map(s => `<span style="color: ${escHtml(s.color)};">${escHtml(s.name)}</span>`).join(' <span style="color: #64748b;">vs</span> ')}</h3>
+                        <span style="color: #a78bfa; font-weight: 700;">${escHtml(v.name)} · Year ${escHtml(v.day)}</span>
+                    </div>
+                    <div style="font-size: 13px; color: #94a3b8; margin-bottom: 12px;">${escHtml(v.about)} A year here is a day of the world; nobody's choices after landing are set.</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 12px;">${v.societies.map(societyCard).join('')}</div>
+                    ${societyChart(v.series, v.societies)}
+                </div>`;
+            } catch (error) { /* not connected */ }
+        }
+        fetchScenario();
+        setInterval(fetchScenario, 4000);
+
         // ===== THINGS PEOPLE CARRY =====
         // Their names and pictures come from the server (GET /items, world/items.py):
         // "heat_water" is "heated water", "mixture_of_food_and_water" a mix of them
@@ -8245,6 +8267,7 @@
                     <div class="detail-item" ${n >= LIMIT ? `data-more="${idx}" style="display: none;"` : ''}>
                         <div>${it.icon ? `<span class="detail-item-icon">${escHtml(it.icon)}</span>` : ''}${it.link ? detailLink(Object.assign({}, it.link, { label: it.text })) : escHtml(it.text)}</div>
                         ${it.note ? `<div class="detail-item-note">${escHtml(it.note)}</div>` : ''}
+                        ${it.bar != null ? `<div class="detail-bar"><div style="width: ${Math.max(0, Math.min(100, 100 * it.bar))}%;"></div></div>` : ''}
                     </div>`).join('');
             }
             if (lines.length) {
@@ -8274,8 +8297,7 @@
                     <div class="detail-fact-label">${escHtml(f.label)}</div>
                     <div class="detail-fact-value">${f.link ? detailLink(Object.assign({}, f.link, { label: f.value })) : escHtml(f.value)}</div>
                 </div>`).join('');
-            const actions = d.kind === 'agent'
-                ? `<div class="detail-actions"><button onclick="closeDetail(); openAgentProfile('${escHtml(d.id)}')">Full profile: needs, mind, inventory</button></div>` : '';
+            const actions = '';
             $safe('detail-body').innerHTML = `
                 <div class="detail-title" id="detail-title">${escHtml(d.icon || '')} ${escHtml(d.title)}</div>
                 ${d.subtitle ? `<div class="detail-subtitle">${escHtml(d.subtitle)}</div>` : ''}
@@ -8514,7 +8536,10 @@
             </div>`;
         }
         function annalChapter(c) {
-            const links = c.highlights.flatMap(h => annalPeople(h.people));
+            // Every person and thing the chapter names opens
+            const links = c.highlights.flatMap(h => annalPeople(h.people))
+                .concat((c.people || []).map(p => ({ kind: 'agent', id: p.id, label: p.name })))
+                .concat((c.refs || []).map(r => ({ kind: r.kind, id: r.id, label: r.label || r.name || '' })).filter(r => r.label));
             const range = c.from === c.to ? `Day ${c.from}` : `Days ${c.from}–${c.to}`;
             const facts = [
                 c.people_start != null && c.people_end != null ? `${c.people_start} → ${c.people_end} people` : null,
@@ -8523,43 +8548,113 @@
             return `<div style="background: #0f172a; border-radius: 8px; padding: 14px; margin-bottom: 12px;">
                 <div style="font-size: 11px; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.04em;">${escHtml(range)}${c.age ? ' · ' + escHtml(c.age) : ''}</div>
                 <div style="font-size: 16px; font-weight: 700; color: #f8fafc; margin: 4px 0;">${linkifyIn(c.title, links)}</div>
-                <div style="font-size: 12px; color: #94a3b8; margin-bottom: ${c.highlights.length ? '8px' : '0'};">${facts}</div>
-                ${c.highlights.map(h => annalLine(h, true)).join('')}
+                <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">${facts}</div>
+                ${(c.story || []).map(p => `<p style="font-size: 13px; color: #cbd5e1; line-height: 1.6; margin: 0 0 8px;">${linkifyIn(p, links)}</p>`).join('')}
+                ${c.highlights.length ? `<details style="margin-top: 4px;"><summary style="cursor: pointer; color: #93c5fd; font-size: 12px;">The moments, hour by hour (${escHtml(c.highlights.length)})</summary>
+                    <div style="margin-top: 6px;">${c.highlights.map(h => annalLine(h, true)).join('')}</div></details>` : ''}
             </div>`;
         }
-        function populationChart(pop) {
+        // ===== THE VILLAGE OVER TIME: one chart, used by the Chronicle and the
+        // Population panel. People alive each day (line), the born (up) and the
+        // dead (down) each day below it on the same days, and the moments that
+        // explain the turns (firsts, new ages, deadly disasters, faiths). Drawn
+        // at the container's real width so text stays 11px (the old chart was
+        // drawn at 640px and stretched: on a wide screen its labels were huge).
+        // Colours validated for the dark surface (dataviz validate_palette).
+        const LIFE_COLORS = { people: '#3987e5', born: '#199e70', died: '#e0584d' };
+        function niceStep(span, count) {
+            const raw = Math.max(1, span) / Math.max(1, count);
+            const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            return [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw) || raw;
+        }
+        function lifeChart(pop, marks, width) {
             const pts = (pop || []).filter(p => p.people != null);
             if (pts.length < 2) return '<div style="font-size: 12px; color: #64748b;">The chart starts once a second day has been counted.</div>';
-            const W = 640, H = 150, L = 34, R = 10, T = 10, B = 24;
-            const first = pts[0].day, last = pts[pts.length - 1].day;
-            const top = Math.max(...pts.map(p => p.people)) || 1;
-            const x = d => L + (W - L - R) * (last === first ? 0 : (d - first) / (last - first));
-            const y = v => T + (H - T - B) * (1 - v / top);
+            const W = Math.max(320, Math.round(width || 640));
+            const L = 44, R = 14, T = 22, H1 = 150, GAP = 16, H2 = 70, B = 26;
+            const H = T + H1 + GAP + H2 + B;
+            const first = pts[0].day, last = pts[pts.length - 1].day, span = Math.max(1, last - first);
+            const x = d => L + (W - L - R) * (d - first) / span;
+            const pStep = niceStep(Math.max(...pts.map(p => p.people)), 4);
+            const pTop = Math.max(pStep, Math.ceil(Math.max(...pts.map(p => p.people)) / pStep) * pStep);
+            const y = v => T + H1 * (1 - v / pTop);
+            const bdMax = Math.max(1, ...pts.map(p => Math.max(p.born || 0, p.died || 0)));
+            const mid = T + H1 + GAP + H2 / 2;
+            const bd = v => (H2 / 2 - 2) * v / bdMax;
+            const slot = (W - L - R) / Math.max(1, span);
+            const barW = Math.max(1, Math.min(10, slot - 2));
+            const ink = '#94a3b8', grid = '#1e293b';
+            let svg = '';
+            for (let v = 0; v <= pTop; v += pStep) {
+                svg += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${grid}"/>`
+                     + `<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${ink}">${v}</text>`;
+            }
+            const dStep = niceStep(span, Math.max(2, Math.floor((W - L - R) / 90)));
+            for (let d = Math.ceil(first / dStep) * dStep; d <= last; d += dStep) {
+                const anchor = x(d) > W - R - 30 ? 'end' : x(d) < L + 30 ? 'start' : 'middle';
+                svg += `<text x="${x(d).toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" font-size="11" fill="${ink}">day ${d}</text>`;
+            }
+            svg += `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="#334155"/>`
+                 + `<text x="${L - 8}" y="${mid - H2 / 2 + 10}" text-anchor="end" font-size="11" fill="${ink}">${bdMax}</text>`
+                 + `<text x="${L + 4}" y="${mid - H2 / 2 + 10}" font-size="11" fill="${ink}">born that day</text>`
+                 + `<text x="${L - 8}" y="${mid + H2 / 2}" text-anchor="end" font-size="11" fill="${ink}">${bdMax}</text>`
+                 + `<text x="${L + 4}" y="${mid + H2 / 2}" font-size="11" fill="${ink}">died that day</text>`;
             const line = pts.map(p => `${x(p.day).toFixed(1)},${y(p.people).toFixed(1)}`).join(' ');
-            const area = `${x(first).toFixed(1)},${y(0)} ${line} ${x(last).toFixed(1)},${y(0)}`;
-            const step = (W - L - R) / Math.max(1, last - first);
-            const marks = (pop || []).filter(p => p.died >= 3 && p.people != null)
-                .map(p => `<circle cx="${x(p.day).toFixed(1)}" cy="${y(p.people).toFixed(1)}" r="3.5" fill="#ef4444"><title>Day ${p.day}: ${p.died} died</title></circle>`).join('');
-            const hover = (pop || []).filter(p => p.people != null)
-                .map(p => `<rect x="${(x(p.day) - step / 2).toFixed(1)}" y="${T}" width="${Math.max(2, step).toFixed(1)}" height="${H - T - B}" fill="transparent"><title>Day ${p.day}: ${p.people} people · ${p.born} born · ${p.died} died</title></rect>`).join('');
-            return `<svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: auto; display: block;" role="img" aria-label="People alive each day">
-                <line x1="${L}" y1="${y(0)}" x2="${W - R}" y2="${y(0)}" stroke="#334155"/>
-                <line x1="${L}" y1="${y(top)}" x2="${W - R}" y2="${y(top)}" stroke="#1e293b" stroke-dasharray="3 3"/>
-                <text x="${L - 6}" y="${y(top) + 4}" text-anchor="end" font-size="10" fill="#64748b">${top}</text>
-                <text x="${L - 6}" y="${y(0) + 4}" text-anchor="end" font-size="10" fill="#64748b">0</text>
-                <text x="${L}" y="${H - 6}" font-size="10" fill="#64748b">day ${first}</text>
-                <text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="#64748b">day ${last}</text>
-                <polygon points="${area}" fill="rgba(16, 185, 129, 0.15)"/>
-                <polyline points="${line}" fill="none" stroke="#10b981" stroke-width="2"/>
-                ${marks}${hover}
-            </svg>
-            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">People alive at the end of each day; red marks days when three or more died. Hover a day for its numbers.</div>`;
+            svg += `<polygon points="${x(first).toFixed(1)},${y(0)} ${line} ${x(last).toFixed(1)},${y(0)}" fill="${LIFE_COLORS.people}" fill-opacity="0.10"/>`
+                 + `<polyline points="${line}" fill="none" stroke="${LIFE_COLORS.people}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+            const lastPt = pts[pts.length - 1];
+            svg += `<circle cx="${x(lastPt.day).toFixed(1)}" cy="${y(lastPt.people).toFixed(1)}" r="4" fill="${LIFE_COLORS.people}" stroke="#0f172a" stroke-width="2"/>`
+                 + `<text x="${(x(lastPt.day) - 8).toFixed(1)}" y="${(y(lastPt.people) - 9).toFixed(1)}" text-anchor="end" font-size="11" fill="#e2e8f0">${lastPt.people} now</text>`;
+            pts.forEach(p => {
+                const cx = x(p.day) - barW / 2;
+                if (p.born) svg += `<rect x="${cx.toFixed(1)}" y="${(mid - bd(p.born)).toFixed(1)}" width="${barW.toFixed(1)}" height="${bd(p.born).toFixed(1)}" rx="1.5" fill="${LIFE_COLORS.born}"/>`;
+                if (p.died) svg += `<rect x="${cx.toFixed(1)}" y="${mid}" width="${barW.toFixed(1)}" height="${bd(p.died).toFixed(1)}" rx="1.5" fill="${LIFE_COLORS.died}"/>`;
+            });
+            const byDay = {};
+            (marks || []).forEach(m => { (byDay[m.day] = byDay[m.day] || []).push(m); });
+            Object.keys(byDay).forEach(d => {
+                svg += `<path d="M ${x(+d).toFixed(1)} ${T - 14} l 5 5 l -5 5 l -5 -5 z" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>`
+                     + `<line x1="${x(+d).toFixed(1)}" x2="${x(+d).toFixed(1)}" y1="${T - 4}" y2="${T + H1}" stroke="#e2e8f0" stroke-opacity="0.12"/>`;
+            });
+            const pop_ = Object.fromEntries(pts.map(p => [p.day, p]));
+            for (let d = first; d <= last; d++) {
+                const p = pop_[d];
+                if (!p) continue;
+                const tip = [`Day ${d}: ${p.people} alive`, `${p.born || 0} born, ${p.died || 0} died`]
+                    .concat((byDay[d] || []).map(m => m.text)).join('\n');
+                svg += `<rect class="life-hit" data-tip="${escHtml(tip)}" data-x="${x(d).toFixed(1)}" x="${(x(d) - slot / 2).toFixed(1)}" y="${T - 16}" width="${Math.max(2, slot).toFixed(1)}" height="${H1 + GAP + H2 + 16}" fill="transparent"/>`;
+            }
+            return `<div class="life-legend"><span><i style="background: ${LIFE_COLORS.people}; height: 2px;"></i>people alive</span><span><i style="background: ${LIFE_COLORS.born};"></i>born that day (up)</span><span><i style="background: ${LIFE_COLORS.died};"></i>died that day (down)</span><span><b>◆</b> a moment that mattered (hover)</span></div>
+                <div class="life-chart" style="position: relative;">
+                    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="People alive each day from day ${first} to day ${last}, with births and deaths each day">${svg}
+                        <line class="life-cross" x1="0" x2="0" y1="${T - 4}" y2="${T + H1 + GAP + H2}" stroke="#e2e8f0" stroke-opacity="0.5" style="display: none;"/></svg>
+                    <div class="life-tip" style="display: none;"></div>
+                </div>`;
+        }
+        // Hover: a crosshair through the day and its numbers, with what happened
+        document.addEventListener('mousemove', (e) => {
+            const hit = e.target.closest && e.target.closest('.life-hit');
+            document.querySelectorAll('.life-chart').forEach(chart => {
+                const tip = chart.querySelector('.life-tip'), cross = chart.querySelector('.life-cross');
+                if (!tip || !cross) return;
+                if (!hit || !chart.contains(hit)) { tip.style.display = 'none'; cross.style.display = 'none'; return; }
+                const cx = +hit.dataset.x;
+                cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.display = '';
+                tip.textContent = hit.dataset.tip;
+                tip.style.display = 'block';
+                const box = chart.getBoundingClientRect();
+                tip.style.left = Math.min(box.width - 260, Math.max(0, e.clientX - box.left + 12)) + 'px';
+                tip.style.top = Math.max(0, e.clientY - box.top - 10) + 'px';
+            });
+        });
+        function populationChart(pop, marks) {
+            return lifeChart(pop, marks, ($safe('annals-population') || {}).clientWidth);
         }
         function annalsNow(data) {
             const e = data.now || {};
             const alive = { people: e.people };
             const tile = (label, value) => value == null ? '' : `<div style="background: #0f172a; border-radius: 8px; padding: 8px 12px; min-width: 92px;"><div style="font-size: 18px; font-weight: 700; color: #f8fafc;">${escHtml(value)}</div><div style="font-size: 11px; color: #94a3b8;">${escHtml(label)}</div></div>`;
-            return tile('day', data.today) + tile('alive now', alive.people) + tile('adults', e.adults) + tile('children', e.children)
+            return tile('day', data.today) + tile('alive now', alive.people) + tile('adults (16+)', e.adults) + tile('under 16', e.children)
                 + tile('couples', e.couples) + tile('with a home', e.homes) + tile('buildings', e.buildings)
                 + tile('know-how kept', e.knows) + tile('governments', e.governments) + tile('faiths', e.faiths)
                 + (e.age ? tile('age', e.age) : '');
@@ -8605,7 +8700,7 @@
                 latestTick = data.tick;
                 renderSince(data);
                 $safe('annals-now').liveHTML = annalsNow(data);
-                $safe('annals-population').liveHTML = populationChart(data.population);
+                $safe('annals-population').liveHTML = populationChart(data.population, data.marks);
                 const chapters = (data.chapters || []).slice().reverse();
                 $safe('annals-chapters').liveHTML = chapters.length ? chapters.map(annalChapter).join('') : emptyNote('The first hour is still going');
                 const days = data.days || [];
@@ -8732,7 +8827,8 @@
                 $safe('society-economy').liveHTML = `
                     <div style="font-size: 13px; color: #e2e8f0;">💰 ${escHtml(Math.round(economy.money || 0))} coins among the living · 🤝 ${escHtml(economy.trades || 0)} trades</div>
                     <div style="font-size: 13px; color: #e2e8f0; margin-top: 4px;">🪙 ${escHtml(economy.coins_minted || 0)} minting runs · 🏦 ${escHtml(economy.banks || 0)} banks</div>
-                    ${(economy.richest || []).length ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">Richest: ${economy.richest.map(r => `${dlink('agent', r.id, r.name)} (${escHtml(r.wealth)})`).join(', ')}</div>` : ''}`;
+                    ${(economy.richest || []).length ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">Richest: ${economy.richest.map(r => `${dlink('agent', r.id, r.name)} (${escHtml(r.wealth)})`).join(', ')}</div>` : ''}
+                    ${tradesHTML(economy.ledger)}`;
                 // What the village uses first (the most widely known), then the
                 // newest; most inventions stay with their inventor
                 const shared = inventions.filter(i => i.known_by > 1).sort((a, b) => b.known_by - a.known_by);
@@ -8810,6 +8906,11 @@
                         🔄 Reset World
                     </button>
                 </div>
+
+                <!-- BEGIN A SCENARIO (GET /scenarios, POST /scenarios/start) -->
+                <h3 style="margin-bottom: 10px; color: #a78bfa;">🏝️ Begin a Scenario</h3>
+                <div style="font-size: 12px; color: #94a3b8; margin-bottom: 10px;">Societies that land on an island, each with its own leanings, government, laws, faith and know-how. That is all that is set: what happens after is theirs. The world running now is saved first, so you can load it again. Write your own in <code>scenarios/</code>.</div>
+                <div id="scenario-list" style="display: grid; gap: 10px; margin-bottom: 24px;"></div>
 
                 <!-- CREATE SAVE DIALOG (Hidden by default) -->
                 <div id="create-save-dialog" style="display: none; background: #1e293b; padding: 20px; border-radius: 12px; border: 2px solid #334155; margin-bottom: 24px;">

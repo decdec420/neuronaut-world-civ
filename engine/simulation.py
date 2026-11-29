@@ -154,20 +154,30 @@ class SimulationEngine:
     4. Executing agent actions
     """
 
-    def __init__(self, world_width: int = 100, world_height: int = 100):
+    def __init__(self, world_width: int = 100, world_height: int = 100, scenario: Optional[str] = None):
         """
         Initialize simulation engine.
 
         All system creation delegated to SystemFactory.
         All initialization logic delegated to specialized managers.
+
+        scenario: a scenario to begin from (world/scenarios.py); else SCENARIO.
         """
         # Ids come from the world's dice (engine/ids.py), seeded before any
         # system makes one, so the same seed gives the same world
         from engine import ids
         ids.seed(random.getrandbits(64))
 
+        # A scenario sets the map and who lands on it (world/scenarios.py)
+        from world import scenarios
+        from config import load_config as _load_config
+        scenario = scenario or _load_config().scenario
+        self._scenario_plan = scenarios.load(scenario) if scenario else None
+        self.scenario = self._scenario_plan.summary() if self._scenario_plan else None
+
         # ===== SYSTEM INITIALIZATION (Delegated to SystemFactory) =====
-        systems = SystemFactory.create_simulation_systems(world_width, world_height)
+        systems = SystemFactory.create_simulation_systems(
+            world_width, world_height, self._scenario_plan.map if self._scenario_plan else "open")
 
         # Unpack all systems into self
         self._unpack_systems(systems)
@@ -257,6 +267,8 @@ class SimulationEngine:
         # Day by day, everything that changed the village (engine/annals.py)
         from engine.annals import Annals
         self.annals = Annals()
+        from economy.trade_ledger import TradeLedger
+        self.trades = TradeLedger()
         self.last_tracked_day = 0
         print("📊 Population tracking enabled - track births/deaths over time!")
 
@@ -834,9 +846,13 @@ class SimulationEngine:
         self.lifecycle_manager._release_land()
         # Worlds saved before the dead were laid to rest kept every dead
         # person's working mind, and every goal anyone had reached
+        living = {a.id for a in self.world.agents if a.alive}
         for agent in self.world.agents:
             if not agent.alive and getattr(agent, 'death_recorded', False):
                 agent.lay_to_rest()
+                # Saved while the dead still led governments and stayed on faiths' rolls
+                self.religion.person_died(agent.id, note=False)
+                self.governance_manager.person_died(agent.id, living.__contains__, note=False)
         self.lifecycle_manager.forget_with_the_dead()
         self.knowledge_system.readable_names()
         self.knowledge_system.merge_copies()
@@ -847,6 +863,11 @@ class SimulationEngine:
         if not hasattr(goals, 'goals_completed'):
             goals.goals_completed = sum(len(g) for g in getattr(goals, 'completed_goals', {}).values())
             goals.__dict__.pop('completed_goals', None)
+        if not hasattr(self, 'scenario'):
+            self.scenario = None
+        if not hasattr(self, 'trades'):
+            from economy.trade_ledger import TradeLedger
+            self.trades = TradeLedger()       # saved before trades were kept: from here on
         if not hasattr(self, 'annals'):
             # Saved before the annals: they piece its past together at their first look
             from engine.annals import Annals

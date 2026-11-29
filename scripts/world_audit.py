@@ -17,6 +17,7 @@ The invariants (each says why it matters):
   no-preventable     nobody dies of hunger, thirst, exhaustion or the like
   tick-time          a tick stays within its budget at the population reached
   memory             memory stops growing once the world has settled
+  families-agree     ages match the days lived; parents alive and grown at each birth
 
 Exit status 1 if any invariant fails. Reproducible like sim_check.
 """
@@ -120,6 +121,7 @@ def audit_world(start: str, seed: int, days: int) -> dict:
                         if not a.alive and a.death_cause not in natural_causes()],
         "tick_ms": sum(tick_ms) / len(tick_ms), "peak_alive": max(len(alive), 0),
         "memory_growth": (rss_mb() - memory_at_day_2) if memory_at_day_2 is not None else 0.0,
+        "family_faults": __import__("engine.consistency", fromlist=["family_faults"]).family_faults(sim),
     }
 
 
@@ -153,6 +155,9 @@ def judge(r: dict) -> list:
     rows.append(("no-preventable", not r["preventable"], ", ".join(f"{n} ({c})" for n, c in r["preventable"]) or "none"))
     rows.append(("tick-time", r["tick_ms"] <= TICK_BUDGET_MS,
                  f"{r['tick_ms']:.0f} ms a tick on average (budget {TICK_BUDGET_MS:.0f}), {r['alive']} alive at the end"))
+    faults = r.get("family_faults", [])
+    rows.append(("families-agree", not faults, "; ".join(faults[:3]) + (f" (+{len(faults) - 3} more)" if len(faults) > 3 else "")
+                 or "every age matches its days, every parent alive and grown at the birth"))
     rows.append(("memory", r["memory_growth"] <= MEMORY_GROWTH_MB,
                  f"+{r['memory_growth']:.0f} MB after day 2 (budget {MEMORY_GROWTH_MB:.0f})"))
     return rows

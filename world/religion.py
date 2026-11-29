@@ -520,6 +520,18 @@ class ReligionManager:
             self.last_practice = {}
         self.last_practice[agent_id] = current_tick
 
+    def person_died(self, agent_id: str, note: bool = True) -> None:
+        """A follower's death: they keep their faith to the end, and leave its
+        rolls with it. (The dead stayed on until the lapse rule took them, and
+        the record said they had "drifted away" days after they died.)"""
+        for religion in sorted(self.religions.values(), key=lambda r: r.id):
+            if agent_id in religion.followers or agent_id in religion.priests:
+                religion.followers.discard(agent_id)
+                religion.priests.discard(agent_id)
+                if note:
+                    self.note(religion, 'died', who=agent_id)
+        getattr(self, 'last_practice', {}).pop(agent_id, None)
+
     def lapse_inactive_followers(self, current_tick: int) -> List[str]:
         """Followers who haven't practised for LAPSE_TICKS leave their faith."""
         last = getattr(self, 'last_practice', {})

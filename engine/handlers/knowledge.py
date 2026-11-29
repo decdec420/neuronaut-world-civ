@@ -325,6 +325,15 @@ class KnowledgeActionHandler(ActionHandler):
                 ExperimentMethod.SHAPE
             ]
 
+        # Only what they can do: heating or refining takes a fire, and someone
+        # who can't make one doesn't try (world/knowhow.py NEEDS_FIRE; at the
+        # dawn the Stone Age weights above had people without fire heating
+        # things nine times in ten, and failing)
+        from world.knowhow import bench_allows, knows, NEEDS_FIRE
+        ledger = self.context.get_system('knowhow')
+        if ledger is not None and ledger.active and not knows(agent, 'fire'):
+            methods = [m for m in methods if m.value not in NEEDS_FIRE] or [ExperimentMethod.MIX]
+
         method = random.choice(methods)
 
         # Try experiment!
@@ -334,7 +343,8 @@ class KnowledgeActionHandler(ActionHandler):
             agent.name,
             materials,
             method,
-            {'skill': skill, 'location': agent.location}
+            {'skill': skill, 'location': agent.location,
+             'can_make': lambda product, how: bench_allows(ledger, agent, product, how)}
         )
 
         if result.success:

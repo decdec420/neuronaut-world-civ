@@ -22,6 +22,24 @@ from enum import Enum
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
+SHELTER_RANGE = 6   # a finished, standing building this near keeps the weather off
+
+
+def sheltered(agent, buildings) -> bool:
+    """Out of the weather: working on a building, or within SHELTER_RANGE of
+    a finished one that stands. The damage weather does (agent_updater) and
+    what an agent perceives of it (perception_builder) both ask this, so
+    what it sees is what happens to it."""
+    if getattr(agent, 'active_construction_id', None) is not None:
+        return True
+    x, y = agent.location.x, agent.location.y
+    for b in buildings:
+        if b.is_complete and not b.collapsed:
+            bx, by = b.location
+            if ((x - bx) ** 2 + (y - by) ** 2) ** 0.5 < SHELTER_RANGE:
+                return True
+    return False
+
 
 class WeatherType(Enum):
     """Types of weather"""

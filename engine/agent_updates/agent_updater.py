@@ -201,15 +201,9 @@ class AgentUpdater:
             agent: The agent to apply weather effects to
         """
         # Shelter = standing near a finished building (or working on one)
-        has_shelter = agent.active_construction_id is not None
+        from world.weather import sheltered
         dbs = getattr(self.sim, 'dynamic_building_system', None)
-        if not has_shelter and dbs is not None:
-            for b in dbs.buildings.values():
-                if b.is_complete and not b.collapsed:
-                    bx, by = b.location
-                    if ((agent.location.x - bx) ** 2 + (agent.location.y - by) ** 2) ** 0.5 < 6:
-                        has_shelter = True
-                        break
+        has_shelter = sheltered(agent, dbs.buildings.values() if dbs is not None else ())
         weather_impact = self.sim.weather.apply_weather_to_agent(
             agent.health,
             agent.energy,

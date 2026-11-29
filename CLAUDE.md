@@ -55,6 +55,7 @@ python3 scripts/sim_check.py --seeds 8        # for changes to the world itself:
 python3 scripts/sim_check.py --start settlers # the other kind of world (default: WORLD_START, dawn)
 python3 scripts/world_audit.py                # invariants over 20-day worlds: must print AUDIT: PASS
 node scripts/dashboard_check.js http://localhost:8000   # every tab, in Chromium: must print DASHBOARD: PASS
+python3 scripts/trials.py --start dawn --runs 8 --days 60 --jobs 4   # many long worlds compared (slow: ~1 h a wave)
 ```
 
 The world audit checks what a world must hold to be worth watching: needs
@@ -105,6 +106,10 @@ open and doesn't. CI runs both (5-day audit) on every push.
 | Histories | governments, faiths keep `history` (`note()` in `world/governance.py`, `world/religion.py`); know-how keeps `ledger.log`; read back as sentences in `engine/details.py` |
 | Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`, `GET /annals/people` (everyone who has lived), `GET /village` (the landing page: the village now and its latest); a person's "Their life" in `engine/details.py` |
 | Starting and stopping | `api/server.py` `_start_world` (RESUME: carry on the newest playable save) and `_save_on_stop` |
+| Scenarios | `world/scenarios.py` (files in `scenarios/`: societies with people, landing, leanings, government and taxes, faith, know-how; the island map in `WorldMap._generate_island`); `engine/world_initializer.py` `_initialize_scenario`; `engine/scenario_view.py` → `GET /scenario`, `GET /scenarios`, `POST /scenarios/start`; the board on World View |
+| Trades | `economy/trade_ledger.py`: the newest 300 trades in full (who gave what to whom, barter or coins) and counts of all; the Society tab. Nothing that decides reads it |
+| Families agree | `engine/consistency.py` `family_faults`: ages match time lived, parents alive and grown at conception; `world_audit` checks it |
+| Trials | `scripts/trials.py`: many worlds (seeds) of a dawn band, settlers or a scenario grown in parallel for N days, compared (alive, births, deaths by cause, couples and age gaps, know-how firsts, ages reached, trades, coins, each society) |
 | Things people carry | `world/items.py`: `label` (readable names: "heat_water" is "heated water"), `icon`, `uses` (each through a real action); `GET /items` (names and pictures for the page), `GET /details/item/{name}` |
 
 ## Gotchas (each one caused real bugs)
@@ -131,6 +136,12 @@ open and doesn't. CI runs both (5-day audit) on every push.
   `agent.location` directly. A step toward somewhere also starts the agent's
   commitment (`agent.stepped_toward`); a handler that walks with `walk_line`
   must set it too, and one that waits in place returns `underway: True`.
+- **The bench and know-how agree** (`world/knowhow.py` `bench_allows`): at
+  the dawn an experiment makes fire, sharp stone, metal or glass only for
+  someone who knows how (`MADE_BY`), and heating or refining takes fire.
+  It used to hand out bronze and steel to people who had never mined, so
+  the Experiments tab and the Tech tab told two different stories. Making
+  something never teaches it; ideas still come from `after_action`.
 - **Worlds start at the dawn of time** (`WORLD_START=dawn`, the default): agents
   can't do what they don't know how to (`world/knowhow.py`), so a new action
   that needs know-how goes in a `KnowHow.unlocks`, and one that doesn't is
@@ -178,6 +189,12 @@ open and doesn't. CI runs both (5-day audit) on every push.
   counted; caps on logs nothing reads back. Loops that look around at
   others each tick use `world.living()`, not `world.agents` (everyone who
   ever lived). Measure with `python3 scripts/world_audit.py --days 100`.
+- **A scenario sets starting conditions, never outcomes.** Societies arrive
+  with leanings, a government, laws, a faith and know-how; nothing after
+  landing may favour one (no "the faithful convert more"). `agent.society` is
+  lineage (a child takes its mother's); government and faith are whatever
+  people choose later. A world without a scenario must stay identical
+  (`sim_check` numbers unchanged).
 - **Item names are for the code; show `items.label(name)`** (and
   `itemLabel`/`itemIcon` on the page). Never `name.replace('_', ' ')`:
   experiments make names like `mixture_of_heat_water_and_clay`.
@@ -240,7 +257,13 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
 5. **Dawn pacing is a first calibration** (`KnowHow.chance`): with 25, most
    worlds have stone tools, fire and shelter in the first 1-2 weeks, farming
    by day 13-53, writing by day 15-64; knowledge is still lost sometimes
-   (writing on day 85 in seed 1).
+   (writing on day 85 in seed 1). Round 16 trials (6 dawn worlds x 60 days,
+   `scripts/trials.py`): mining in 6/6 (median day 29), writing 5/6 (day
+   20), metalworking 2/6 (days 43, 47), coinage 0/6, so no coins. Nothing
+   blocks it: coinage sparks only for someone who knows both metalworking
+   and writing, while trading or smelting, at 1/8000 a try, and few know
+   both for long before day 60. Whether money should come sooner is a
+   pacing choice; measure on 100-day runs before changing it.
 6. **Far guests can't reach a gathering** (LEAD_TICKS): anyone more than
    ~20 tiles away arrives after the end. Letting them set off in time
    lowered attendance in every test. Measure before trying again.

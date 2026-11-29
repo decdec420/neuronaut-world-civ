@@ -81,12 +81,16 @@ class Tile:
 class WorldMap:
     """2D grid-based world map"""
 
-    def __init__(self, width: int = 100, height: int = 100):
+    def __init__(self, width: int = 100, height: int = 100, shape: str = "open"):
         self.width = width
         self.height = height
+        self.shape = shape
         self.tiles: Dict[Tuple[int, int], Tile] = {}
 
-        self._generate_terrain()
+        if shape == "island":
+            self._generate_island()
+        else:
+            self._generate_terrain()
         self._spawn_resources()
 
     # Shares of the map by terrain. Water used to be 31% of a map that was the
@@ -121,6 +125,48 @@ class WorldMap:
                           TerrainType.FOREST if i >= m - n_forest else TerrainType.PLAINS)
         for (x, y), t in terrain.items():
             self.tiles[(x, y)] = Tile(x, y, t)
+        self._label_land()
+
+    # An island for scenarios (world/scenarios.py): land in a ring around a
+    # lake that opens to the sea on one side, a small islet in the lake, and a
+    # coast roughened by noise. Societies land at the ends of the ring.
+    ISLAND_INNER, ISLAND_OUTER, ISLAND_ISLET = 0.17, 0.45, 0.06    # of the map's width
+    ISLAND_MOUTH = 0.45                                             # half-width of the opening, radians
+    ISLAND_MOUNTAIN_SHARE = 0.10                                    # of the land
+
+    def _generate_island(self):
+        import math
+        rng = random.Random(random.getrandbits(32))
+        cells = [(x, y) for x in range(self.width) for y in range(self.height)]
+        elevation = self._fractal_noise(rng, [(24, 1.0), (12, 0.5), (6, 0.25), (3, 0.12)])
+        moisture = self._fractal_noise(rng, [(20, 1.0), (10, 0.5), (5, 0.25)])
+        coast = self._fractal_noise(rng, [(10, 1.0), (5, 0.5)])
+        size = min(self.width, self.height)
+        cx, cy = self.width / 2, self.height / 2
+        inner, outer, islet = size * self.ISLAND_INNER, size * self.ISLAND_OUTER, size * self.ISLAND_ISLET
+        lo, hi = min(coast.values()), max(coast.values())
+        land = set()
+        for (x, y) in cells:
+            wobble = ((coast[(x, y)] - lo) / ((hi - lo) or 1.0) - 0.5) * size * 0.08
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy) + wobble
+            angle = math.atan2(y + 0.5 - cy, x + 0.5 - cx)          # the mouth opens to the south
+            mouth = abs(angle - math.pi / 2) < self.ISLAND_MOUTH
+            if (inner < r < outer and not mouth) or r < islet:
+                land.add((x, y))
+        by_height = sorted(land, key=lambda c: elevation[c])
+        n_mountain = int(len(by_height) * self.ISLAND_MOUNTAIN_SHARE)
+        terrain = {c: TerrainType.WATER for c in cells}
+        for c in by_height[len(by_height) - n_mountain:]:
+            terrain[c] = TerrainType.MOUNTAINS
+        midland = sorted(by_height[:len(by_height) - n_mountain], key=lambda c: moisture[c])
+        m = len(midland)
+        n_desert, n_forest = int(m * self.DESERT_OF_MIDLAND * 0.5), int(m * self.FOREST_OF_MIDLAND)
+        for i, c in enumerate(midland):
+            terrain[c] = (TerrainType.DESERT if i < n_desert else
+                          TerrainType.FOREST if i >= m - n_forest else TerrainType.PLAINS)
+        for (x, y), t in terrain.items():
+            self.tiles[(x, y)] = Tile(x, y, t)
+        self.island_ring = (cx, cy, (inner + outer) / 2)
         self._label_land()
 
     def _fractal_noise(self, rng: random.Random, octaves) -> Dict[Tuple[int, int], float]:
@@ -178,6 +224,18 @@ class WorldMap:
         """True for water and for anywhere off the map."""
         tile = self.tiles.get((int(x), int(y)))
         return tile is None or tile.terrain == TerrainType.WATER
+
+    def is_mainland(self, x: float, y: float) -> bool:
+        components = getattr(self, 'land_component', {})
+        return not self.is_water(x, y) and components.get((int(x), int(y))) == getattr(self, 'mainland', None)
+
+    def nearest_mainland(self, x: float, y: float) -> Position:
+        """The dry mainland tile nearest to (x, y), at its middle."""
+        components = getattr(self, 'land_component', {})
+        mainland = getattr(self, 'mainland', None)
+        best = min((c for c, label in components.items() if label == mainland),
+                   key=lambda c: (c[0] + 0.5 - x) ** 2 + (c[1] + 0.5 - y) ** 2, default=None)
+        return Position(best[0] + 0.5, best[1] + 0.5) if best else Position(x, y)
 
     def random_mainland_position(self, x_range=(20, 80), y_range=(20, 80), tries: int = 500) -> Position:
         """A random place on the mainland, within the given box if possible."""
@@ -334,8 +392,8 @@ class TimeState:
 class World:
     """The complete world simulation"""
 
-    def __init__(self, width: int = 100, height: int = 100):
-        self.map = WorldMap(width, height)
+    def __init__(self, width: int = 100, height: int = 100, shape: str = "open"):
+        self.map = WorldMap(width, height, shape)
         self.time = TimeState()
 
         # Will be populated by simulation engine

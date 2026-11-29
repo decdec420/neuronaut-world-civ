@@ -1,0 +1,28 @@
+{
+  "name": "Two Ways",
+  "about": "Two bands land on either end of one island. The Hill Folk arrive under a strong leader with low taxes and a shared faith; the Lake Folk arrive as a democracy with high taxes and no faith. What becomes of each, and of the island, is up to them.",
+  "start": "dawn",
+  "map": "island",
+  "max_population": 100,
+  "societies": [
+    {
+      "name": "Hill Folk",
+      "color": "#ef4444",
+      "people": 25,
+      "landing": "west",
+      "about": "A strong leader, taxes of 20%, a faith of their own; ambitious and bold.",
+      "leanings": {"ambition": 0.7, "risk_taking": 0.65, "agreeableness": 0.4},
+      "government": {"type": "strongman", "name": "The Hill Chiefdom", "taxes": 0.2},
+      "faith": {"type": "monotheism", "name": "The Hill Faith"}
+    },
+    {
+      "name": "Lake Folk",
+      "color": "#3b82f6",
+      "people": 25,
+      "landing": "east",
+      "about": "A democracy, taxes of 50%, no faith; agreeable, caring and curious.",
+      "leanings": {"agreeableness": 0.7, "empathy": 0.7, "openness": 0.7},
+      "government": {"type": "democracy", "name": "The Lake Assembly", "taxes": 0.5}
+    }
+  ]
+}

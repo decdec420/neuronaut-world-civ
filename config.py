@@ -74,6 +74,10 @@ class Config:
             print(f"⚠️  Invalid WORLD_START={start!r} (dawn or settlers), using dawn")
             start = 'dawn'
         self.world_start = start
+        # SCENARIO: begin new worlds from scenarios/<name>.json (world/scenarios.py):
+        # societies that land on an island with their own leanings, government,
+        # laws, faith and know-how. Unset: a band (or village) as usual.
+        self.scenario = os.getenv('SCENARIO', '').strip() or None
         # NUM_AGENTS: people in a new world. Unset: a band of 25 at the dawn (as
         # hunter-gatherer bands often were: more minds for ideas, more people to
         # find a partner among) and a village of 12 settlers.

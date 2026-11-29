@@ -70,7 +70,7 @@ class SystemFactory:
     """
 
     @staticmethod
-    def create_simulation_systems(world_width: int, world_height: int) -> Dict[str, Any]:
+    def create_simulation_systems(world_width: int, world_height: int, map_shape: str = "open") -> Dict[str, Any]:
         """
         Create and configure all simulation systems.
 
@@ -96,7 +96,7 @@ class SystemFactory:
 
         # ===== CORE SYSTEMS =====
         print("  Core systems...")
-        systems['world'] = World(world_width, world_height)
+        systems['world'] = World(world_width, world_height, map_shape)
         systems['relationship_manager'] = RelationshipManager()
         systems['group_manager'] = GroupManager()
         systems['economy'] = EconomicEngine()

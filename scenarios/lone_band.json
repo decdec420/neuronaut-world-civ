@@ -1,0 +1,9 @@
+{
+  "name": "A Lone Band",
+  "about": "One band of 25 alone on the island, with no government, faith or know-how: the dawn of time, on an island.",
+  "start": "dawn",
+  "map": "island",
+  "societies": [
+    {"name": "The Band", "color": "#a78bfa", "people": 25, "landing": "west"}
+  ]
+}
