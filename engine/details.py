@@ -7,7 +7,7 @@ Every kind comes back in one shape, so one panel shows them all:
 
     {kind, id, icon, title, subtitle, summary,
      facts:    [{label, value, link?}],
-     sections: [{title, text?, items?: [{text, note?, link?}],
+     sections: [{title, text?, chips?, items?: [{text, note?, link?, icon?}],
                  timeline?: [{tick, when, text, links: [link]}]}]}
 
     link = {kind, id, label}
@@ -157,8 +157,10 @@ def agent(sim, agent_id: str) -> Optional[Dict]:
 
     carrying = {k: v for k, v in sorted(a.inventory.items.items()) if v}
     if carrying:
-        sections.append({"title": "Carrying", "items": [{"text": k.replace('_', ' '), "note": str(v)}
-                                                        for k, v in carrying.items()]})
+        from world import items
+        sections.append({"title": "Carrying", "chips": True, "items": [
+            {"text": items.label(k), "icon": items.icon(k), "note": f"{v:g}", "link": link("item", k, items.label(k))}
+            for k, v in sorted(carrying.items(), key=lambda kv: (-kv[1], items.label(kv[0])))]})
     skills = sorted(((n, s.level) for n, s in a.skills.skills.items()), key=lambda kv: -kv[1])[:6]
     if skills:
         sections.append({"title": "Skills", "items": [{"text": n.replace('_', ' '), "note": f"{lvl:.2f}"}
@@ -645,7 +647,90 @@ def event(sim, event_id: str) -> Optional[Dict]:
             "summary": e.description, "facts": facts, "sections": sections}
 
 
-DESCRIBERS = {"agent": agent, "government": government, "law": law, "faith": faith, "knowhow": knowhow,
+# -- things people carry --------------------------------------------------------------
+
+def item(sim, name: str) -> Optional[Dict]:
+    """A thing people carry or make: what it is for (world/items.py), how it
+    is made and what it is made into (the experiments that made it), what it
+    is like, who carries it now and how much there is."""
+    from world import items
+    names = _Names(sim)
+    alive = [a for a in sim.world.agents if a.alive]
+    carriers = sorted(((a, a.inventory.items.get(name, 0)) for a in alive if a.inventory.items.get(name, 0) > 0),
+                      key=lambda ac: (-ac[1], ac[0].name))
+    engine = getattr(sim, 'experimentation_engine', None)
+    material = engine.materials.get(name) if engine is not None else None
+    discoveries = list(engine.discoveries.values()) if engine is not None else []
+    makings = [d for d in discoveries if d.name == name]
+    into = {}
+    for d in discoveries:
+        inputs = (d.recipe or {}).get('inputs') or {}
+        if name in inputs and d.name != name and items.label(d.name) not in {items.label(n) for n in into}:
+            into[d.name] = d
+    on_land = sum(r.quantity for tile in sim.world.map.tiles.values() for r in tile.resources
+                  if r.resource_type.value == name and r.quantity > 0)
+    if not (carriers or material or makings or into or on_land or name in items.ICONS):
+        return None
+
+    def recipe_words(d) -> str:
+        r = d.recipe or {}
+        inputs = r.get('inputs') or {}
+        how = str(r.get('method') or '').replace('_', ' ')
+        parts = " and ".join(f"{q} {items.label(m)}" for m, q in sorted(inputs.items()))
+        return f"{how}: {parts}" if how else parts
+
+    total = sum(q for _, q in carriers)
+    made = bool(makings) or (material is not None and getattr(material, 'discovered_by', None))
+    if makings:
+        first = min(makings, key=lambda d: (getattr(d, 'tick', None) is None, getattr(d, 'tick', None) or 0))
+        summary = (f"Something people made: {names.name(first.discovered_by)} first made it "
+                   f"({recipe_words(first)}), {day(getattr(first, 'tick', None))}.")
+    elif on_land:
+        summary = f"Found in the land and gathered: {on_land:,.0f} of it is out there now."
+    else:
+        summary = "One of the things people carry."
+    if total:
+        summary += f" {len(carriers)} {'person carries' if len(carriers) == 1 else 'people carry'} {total:g} of it."
+
+    facts = [_fact("In packs", f"{total:g}"), _fact("Carried by", f"{len(carriers)} people")]
+    if on_land:
+        facts.append(_fact("On the land", f"{on_land:,.0f}"))
+    if material is not None:
+        facts.append(_fact("Hardness", _pct(material.hardness)))
+    market = getattr(getattr(sim, 'economy', None), 'market', None)
+    price = getattr(market, 'item_prices', {}).get(name) if market is not None else None
+    if price:
+        facts.append(_fact("Market price", f"{price:.1f}"))
+    if makings:
+        facts.append(_fact("Made", f"{len(makings)} times by {len({d.discovered_by for d in makings})} people"))
+
+    sections = [{"title": "What it's for", "items": [{"text": text} for text, _ in items.uses(name)]}]
+    if into:
+        sections.append({"title": "What it has been made into", "items": [
+            {"text": items.label(n), "icon": items.icon(n), "note": recipe_words(d), "link": link("item", n, items.label(n))}
+            for n, d in sorted(into.items(), key=lambda kv: items.label(kv[0]))]})
+    if makings:
+        ways = {}
+        for d in makings:
+            ways.setdefault(recipe_words(d), []).append(d)
+        sections.append({"title": "How it is made", "items": [
+            {"text": how, "note": f"{'once' if len(ds) == 1 else f'{len(ds)} times'}, first by "
+                                  f"{names.name(min(ds, key=lambda d: getattr(d, 'tick', 0) or 0).discovered_by)}"}
+            for how, ds in sorted(ways.items(), key=lambda kv: -len(kv[1]))]})
+    if material is not None:
+        props = sorted(p.value.replace('_', ' ') for p in material.all_properties())
+        if props:
+            sections.append({"title": "What it is like", "text": ", ".join(props)})
+    if carriers:
+        sections.append({"title": "Who carries it", "items": [
+            {"text": a.name, "note": f"{q:g}", "link": names.person(a.id)} for a, q in carriers]})
+
+    return {"kind": "item", "id": name, "icon": items.icon(name), "title": items.title(name),
+            "subtitle": "made by people" if made else "gathered from the land" if on_land else "",
+            "summary": summary, "facts": facts, "sections": sections}
+
+
+DESCRIBERS = {"agent": agent, "item": item, "government": government, "law": law, "faith": faith, "knowhow": knowhow,
               "invention": invention, "gathering": gathering, "building": building, "event": event}
 
 

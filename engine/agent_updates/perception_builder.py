@@ -168,7 +168,7 @@ class PerceptionBuilder:
         # Find nearby agents with resources worth fighting for
         nearby_agents_with_resources = []
 
-        for other_agent in self.sim.world.agents:
+        for other_agent in self.sim.world.living():
             if other_agent.id != agent.id and other_agent.alive:
                 distance = agent.location.distance_to(other_agent.location)
 
@@ -262,7 +262,7 @@ class PerceptionBuilder:
             governance_info['is_leader'] = False
 
             # Count nearby agents (potential followers)
-            nearby_count = sum(1 for other in self.sim.world.agents
+            nearby_count = sum(1 for other in self.sim.world.living()
                              if other.id != agent.id and other.alive
                              and agent.location.distance_to(other.location) < 50)
             governance_info['nearby_agents_count'] = nearby_count
@@ -372,7 +372,7 @@ class PerceptionBuilder:
             return perceptions
         from world.knowhow import KNOWHOW
         could_teach = {}
-        for other in self.sim.world.agents:
+        for other in self.sim.world.living():
             if other is agent or not other.alive or agent.location.distance_to(other.location) > 15:
                 continue
             lesson = self.sim.knowhow.lesson(agent, other)
@@ -405,7 +405,7 @@ class PerceptionBuilder:
             'admirers': [],
             'courting': [],
         }
-        for other in self.sim.world.agents:
+        for other in self.sim.world.living():
             if not other.alive or other.id == agent.id:
                 continue
             if family.recently(agent.admirers, other.id, now) and \
@@ -784,7 +784,7 @@ class PerceptionBuilder:
         teaching_opportunities = []
         learning_opportunities = []
 
-        for other_agent in self.sim.world.agents:
+        for other_agent in self.sim.world.living():
             if other_agent.id != agent.id and other_agent.alive:
                 dist = agent.location.distance_to(other_agent.location)
                 if dist < 30:  # Within teaching range
@@ -1046,7 +1046,7 @@ class PerceptionBuilder:
         # Community roles (what other agents are doing)
         community_roles = []
 
-        for other_agent in self.sim.world.agents:
+        for other_agent in self.sim.world.living():
             if other_agent.id != agent.id and other_agent.alive:
                 # Check if close enough to observe
                 dist = agent.location.distance_to(other_agent.location)
@@ -1138,7 +1138,7 @@ class PerceptionBuilder:
         # Find nearby agents who could teach innovations
         teaching_opportunities_innovations = []
 
-        for other_agent in self.sim.world.agents:
+        for other_agent in self.sim.world.living():
             if other_agent.id != agent.id and other_agent.alive:
                 dist = agent.location.distance_to(other_agent.location)
 
@@ -1521,7 +1521,7 @@ class PerceptionBuilder:
 
         # Nearby sick agents
         sick_agents_nearby = []
-        for other_agent in self.sim.world.agents:
+        for other_agent in self.sim.world.living():
             if other_agent.id == agent.id or not other_agent.alive:
                 continue
             dist = agent.location.distance_to(other_agent.location)

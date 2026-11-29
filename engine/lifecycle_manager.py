@@ -181,6 +181,14 @@ class LifecycleManager:
         for name in territory.forget_the_dead(lambda agent_id: agent_id in alive):
             logger.info("🗺️  %s is no one's now: whoever held it has died", name)
 
+    def forget_with_the_dead(self) -> int:
+        """What only the dead knew, never written down, is lost (world/knowledge.py)."""
+        knowledge = getattr(self.sim, 'knowledge_system', None)
+        if knowledge is None:
+            return 0
+        living = {a.id for a in self.sim.world.agents if a.alive}
+        return knowledge.forget_the_dead(living.__contains__)
+
     def handle_deaths(self):
         """
         Process agent deaths and cleanup.
@@ -264,6 +272,7 @@ class LifecycleManager:
             if first_death_ach:
                 logger.info(f"🎆 CIVILIZATION: {first_death_ach.name}")
 
-            # Remove from world (after delay)
-            # In production, would archive agent data
-            # For now, keep in list as dead
+            # The dead stay in the world's list (the register, families and
+            # the annals read them) with their story, not their working mind
+            agent.lay_to_rest()
+            self.forget_with_the_dead()

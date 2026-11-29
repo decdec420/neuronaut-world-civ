@@ -292,8 +292,9 @@ class StrategyManager:
         # Agent goals
         self.agent_goals: Dict[str, List[Goal]] = {}  # agent_id -> goals
 
-        # Completed goals (for history)
-        self.completed_goals: Dict[str, List[Goal]] = {}
+        # How many goals have been reached. (Every reached goal used to be kept
+        # here, plan and all, and only ever counted: 5 MB by day 60 and growing.)
+        self.goals_completed = 0
 
     def get_agent_goals(self, agent_id: str) -> List[Goal]:
         """Get agent's current goals"""
@@ -318,10 +319,7 @@ class StrategyManager:
                 goal.completed = True
                 goal.completed_at = datetime.now()
 
-                # Move to completed
-                if agent_id not in self.completed_goals:
-                    self.completed_goals[agent_id] = []
-                self.completed_goals[agent_id].append(goal)
+                self.goals_completed += 1
 
                 # Remove from active
                 goals.remove(goal)
@@ -471,7 +469,7 @@ class StrategyManager:
     def get_statistics(self) -> Dict:
         """Get strategy statistics"""
         total_active_goals = sum(len(goals) for goals in self.agent_goals.values())
-        total_completed = sum(len(goals) for goals in self.completed_goals.values())
+        total_completed = self.goals_completed
 
         goal_type_distribution = {}
         for goals in self.agent_goals.values():

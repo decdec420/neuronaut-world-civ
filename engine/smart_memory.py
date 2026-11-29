@@ -290,6 +290,13 @@ class SmartMemorySystem:
         self.episodic_memory = retained_memories
         self.last_cleanup_time = current_time
 
+    def lay_to_rest(self) -> None:
+        """At death: nothing recalls a dead person's working memories, which
+        each kept at up to 500. What they learned to do well stays."""
+        self.working_memory.clear()
+        self.episodic_memory = []
+        self.persistent_memories = []
+
     def get_recent_context(self, limit: int = 10) -> List[Memory]:
         """Get most recent memories (working memory)"""
         return list(self.working_memory)[-limit:]

@@ -26,6 +26,8 @@ BOND_STEP = 0.1
 BOND_SPACING = 48   # ticks (8 hours)
 
 
+HISTORY_KEPT = 5          # interactions remembered per pair
+
 class RelationshipType(Enum):
     """Types of relationships"""
     FRIENDSHIP = "friendship"
@@ -67,9 +69,12 @@ class Relationship:
             'outcome': outcome
         })
 
-        # Recent interactions matter more
-        if len(self.history) > 50:
-            self.history = self.history[-50:]
+        # Only the last few are kept: nothing reads further back (whether
+        # this was a first meeting is all anyone asks). Fifty were kept for
+        # every pair who had ever met, the dead included: most of what the
+        # relationships of a 60-day world weighed.
+        if len(self.history) > HISTORY_KEPT:
+            del self.history[:-HISTORY_KEPT]
 
     def get_relationship_quality(self) -> str:
         """Describe relationship quality"""

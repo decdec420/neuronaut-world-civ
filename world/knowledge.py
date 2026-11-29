@@ -181,6 +181,7 @@ class KnowledgeSystem:
         self.documents: Dict[str, WrittenDocument] = {}
         self.libraries: Dict[str, Library] = {}
         self.teaching_sessions: List[TeachingSession] = []
+        self.lost_with_the_dead = 0     # records whose every knower died, never written down
 
     # ==========================================================================
     # KNOWLEDGE CREATION
@@ -193,7 +194,15 @@ class KnowledgeSystem:
         name: str,
         content: Union[str, Dict, Any]
     ) -> KnowledgeRecord:
-        """Agent creates new knowledge"""
+        """Agent works something out. Knowledge is the world's, not each
+        person's: working out what is already known (gathering wood once more,
+        the same failure someone else had) makes you one of its knowers, not a
+        new record. Each person used to get their own copy of everything, so
+        the store grew with every person who ever lived."""
+        same = self._same_knowledge(knowledge_type, name, content)
+        if same is not None:
+            same.known_by.add(agent_id)
+            return same
 
         record = KnowledgeRecord(
             id=str(new_uuid()),
@@ -208,7 +217,101 @@ class KnowledgeSystem:
         )
 
         self.knowledge_records[record.id] = record
+        index = getattr(self, '_index', None)
+        if index is not None and index[0] == len(self.knowledge_records) - 1:
+            index[1].setdefault(self._what_it_is(knowledge_type, name, content), record.id)
+            self._index = (len(self.knowledge_records), index[1])
         return record
+
+    @staticmethod
+    def _what_it_is(knowledge_type: str, name: str, content) -> tuple:
+        """Two records are the same knowledge when their kind and name match;
+        a recipe is also its route (the same thing can be made another way)."""
+        if knowledge_type == 'recipe' and isinstance(content, dict):
+            inputs = content.get('inputs') or {}
+            return (knowledge_type, name, repr(sorted(inputs.items()) if isinstance(inputs, dict) else inputs),
+                    str(content.get('method')))
+        return (knowledge_type, name)
+
+    def _same_knowledge(self, knowledge_type: str, name: str, content) -> Optional[KnowledgeRecord]:
+        """The record of this piece of knowledge, if the world has one (an
+        index by what it is, remade when records come or go)."""
+        index = getattr(self, '_index', None)
+        if index is None or index[0] != len(self.knowledge_records):
+            what_of = {}
+            for rid, record in self.knowledge_records.items():
+                what_of.setdefault(self._what_it_is(record.knowledge_type, record.name, record.original_content), rid)
+            self._index = index = (len(self.knowledge_records), what_of)
+        rid = index[1].get(self._what_it_is(knowledge_type, name, content))
+        return self.knowledge_records.get(rid) if rid is not None else None
+
+    def merge_copies(self) -> int:
+        """Worlds saved when everyone had their own copy of the same knowledge:
+        one record of each, known by all who knew any copy (copies already
+        written into a document stay). Returns how many copies went."""
+        first, gone = {}, []
+        written = self.written_down()
+        for rid, record in list(self.knowledge_records.items()):
+            what = self._what_it_is(record.knowledge_type, record.name, record.original_content)
+            keep = first.setdefault(what, rid)
+            if keep != rid and rid not in written:
+                self.knowledge_records[keep].known_by |= record.known_by
+                del self.knowledge_records[rid]
+                gone.append(rid)
+        self._index = None
+        return len(gone)
+
+    def readable_names(self) -> None:
+        """Records saved before world/items.py named things as the code does:
+        "How to make heat_water", "Failed: ExperimentMethod.MIX with food, stone".
+        Name them as new ones are ("How to make heated water", "Failed: mix food and stone")."""
+        from world.items import label
+        for record in self.knowledge_records.values():
+            name = record.name
+            if record.knowledge_type == 'recipe' and name.startswith("How to make "):
+                record.name = "How to make " + label(name[len("How to make "):])
+            elif record.knowledge_type == 'cautionary_tale' and name.startswith("Failed: ") and " with " in name:
+                how, _, tried = name[len("Failed: "):].partition(" with ")
+                how = how.split(".")[-1].lower()
+                names = sorted(label(m.strip()) for m in tried.split(",") if m.strip())
+                record.name = f"Failed: {how} " + (names[0] if len(names) == 1 else
+                                                   ", ".join(names[:-1]) + " and " + names[-1])
+        self._index = None
+
+    def known_by_agent(self, agent_id: str) -> List[KnowledgeRecord]:
+        """What this person knows, in the order it came into the world."""
+        return [r for r in self.knowledge_records.values() if agent_id in r.known_by]
+
+    def worth_teaching(self, teacher_id: str, pupil_id: str) -> List[KnowledgeRecord]:
+        """What the teacher knows and the pupil doesn't."""
+        return [r for r in self.knowledge_records.values()
+                if teacher_id in r.known_by and pupil_id not in r.known_by]
+
+    def can_teach(self, teacher_id: str, pupil_id: str) -> bool:
+        return any(teacher_id in r.known_by and pupil_id not in r.known_by
+                   for r in self.knowledge_records.values())
+
+    def unwritten_known_by(self, agent_id: str) -> List[KnowledgeRecord]:
+        """What this person knows that nobody has written down yet."""
+        written = self.written_down()
+        return [r for r in self.knowledge_records.values() if agent_id in r.known_by and r.id not in written]
+
+    def written_down(self) -> Set[str]:
+        return {kid for doc in self.documents.values() for kid in doc.knowledge_ids}
+
+    def forget_the_dead(self, is_alive) -> int:
+        """Knowledge lives in people and in writing. What the last person who
+        knew it took with them, never written down, is lost (nearly half the
+        records of a 60-day world were known only to the dead, and the store
+        grew for ever). Returns how many were lost."""
+        written = self.written_down()
+        lost = [kid for kid, r in self.knowledge_records.items()
+                if kid not in written and not any(is_alive(a) for a in r.known_by)]
+        for kid in lost:
+            del self.knowledge_records[kid]
+        self._index = None
+        self.lost_with_the_dead = getattr(self, 'lost_with_the_dead', 0) + len(lost)
+        return len(lost)
 
     # ==========================================================================
     # ORAL TRANSMISSION
@@ -607,6 +710,7 @@ class KnowledgeSystem:
             "total_documents": len(self.documents),
             "total_libraries": len(self.libraries),
             "teaching_sessions": len(self.teaching_sessions),
+            "lost_with_the_dead": getattr(self, 'lost_with_the_dead', 0),
             "literacy_rate": (
                 written_knowledge / len(self.knowledge_records)
                 if len(self.knowledge_records) > 0

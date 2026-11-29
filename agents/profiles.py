@@ -609,8 +609,8 @@ def agent_story(sim, agent) -> dict:
     home = homes.home_of(sim.dynamic_building_system, agent)
     faith = sim.religion.get_agent_religion(agent.id)
     known = getattr(agent, 'knowhow', None)
-    records = list(getattr(getattr(agent, 'memory_stream', None), 'records', []) or [])
-    notable = sorted((r for r in records if r.importance >= 0.4), key=lambda r: r.tick)[-6:] or records[-6:]
+    stream = getattr(agent, 'memory_stream', None)
+    notable = stream.notable() if stream is not None else []
     return {
         'doing': (agent.current_action.action_type.value if getattr(agent, 'current_action', None) else None),
         'set_out': None if set_out is None else {

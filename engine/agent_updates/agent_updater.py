@@ -328,7 +328,7 @@ class AgentUpdater:
         if self.sim.strategy_manager.should_pursue_new_goal(agent.id, agent):
             world_context = {
                 'has_rivals': len(self.sim.warfare_manager.get_agent_conflicts(agent.id)) > 0,
-                'nearby_agents': len([a for a in self.sim.world.agents
+                'nearby_agents': len([a for a in self.sim.world.living()
                                     if a.alive and a.location.distance_to(agent.location) < 20]),
             }
             new_goal = StrategicPlanner.choose_goal(agent, world_context)
@@ -558,7 +558,7 @@ class AgentUpdater:
         if not broken:
             return
         government = gm.get_agent_government(agent.id)
-        witnesses = [a for a in self.sim.world.agents
+        witnesses = [a for a in self.sim.world.living()
                      if a.alive and a.id != agent.id and a.id in government.citizens
                      and a.location.distance_to(agent.location) <= 10.0]
         for law in broken:

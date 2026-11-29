@@ -23,6 +23,7 @@ from engine.action_handlers import (
     combine_validations,
 )
 from agents.agent import ActionType, Action, NeedType
+from world.items import label as item_label
 
 if TYPE_CHECKING:
     from agents.agent import Agent
@@ -164,13 +165,24 @@ class KnowledgeActionHandler(ActionHandler):
             if not target_alive_valid[0]:
                 return False, f"Target agent is dead: {target.name}"
 
+            # Something to pass on: a way of doing things (world/knowhow.py), or
+            # something the teacher knows that the pupil doesn't
+            ledger = self.context.get_system('knowhow')
+            if ledger is None or not ledger.active or ledger.lesson(agent, target) is None:
+                knowledge_system = self.context.get_system('knowledge_system')
+                if not knowledge_system or not knowledge_system.can_teach(agent.id, target.id):
+                    return False, f"Nothing to teach {target.name}"
+
         elif action.action_type == ActionType.WRITE:
-            # Writing needs something to write about. Low literacy is fine: that
-            # writing is practice (literacy could only be gained by writing,
-            # which needed 30% literacy, so nobody could ever learn to write).
+            # Writing needs something you know to write about. Low literacy is
+            # fine: that writing is practice (literacy could only be gained by
+            # writing, which needed 30% literacy, so nobody could ever learn).
             knowledge_system = self.context.get_system('knowledge_system')
-            if not knowledge_system or not knowledge_system.knowledge_records:
-                return False, "No knowledge to write"
+            if not knowledge_system or not knowledge_system.known_by_agent(agent.id):
+                return False, "Nothing you know to write down"
+            # Once you can write, you write what isn't written down yet
+            if agent.skills.get_skill('literacy') >= 0.3 and not knowledge_system.unwritten_known_by(agent.id):
+                return False, "Everything you know is written down"
 
         return True, ""
 
@@ -389,14 +401,14 @@ class KnowledgeActionHandler(ActionHandler):
                 knowledge_system.create_knowledge(
                     agent.id,
                     'recipe',
-                    f"How to make {result.discovered_material.name}",
+                    f"How to make {item_label(result.discovered_material.name)}",
                     recipe_content
                 )
 
             return ActionResult(
                 success=True,
                 emotional_impact=0.3,
-                message=f"Discovered {result.discovered_material.name}!",
+                message=f"Discovered {item_label(result.discovered_material.name)}!",
                 metadata={
                     'action_type': 'experiment',
                     'discovered_material': result.discovered_material.name,
@@ -406,7 +418,11 @@ class KnowledgeActionHandler(ActionHandler):
                 }
             )
         else:
-            # FAILURE - Record as cautionary tale
+            # FAILURE - Record as cautionary tale ("Failed: heat wood and clay";
+            # it read "Failed: ExperimentMethod.HEAT with wood, clay")
+            how = getattr(method, 'value', method)
+            names = sorted(item_label(m) for m in materials)   # one name whatever the order tried
+            tried = (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]) if names else "nothing"
             if knowledge_system:
                 failure_content = {
                     "attempted_recipe": {"inputs": materials, "method": method},
@@ -418,12 +434,12 @@ class KnowledgeActionHandler(ActionHandler):
                         "injury": result.injury,
                         "materials_lost": result.materials_consumed
                     },
-                    "warning": f"Don't {method} {', '.join(materials.keys())} - {result.failure_reason}"
+                    "warning": f"Don't {how} {tried} - {result.failure_reason}"
                 }
                 knowledge_system.create_knowledge(
                     agent.id,
                     'cautionary_tale',
-                    f"Failed: {method} with {', '.join(materials.keys())}",
+                    f"Failed: {how} {tried}",
                     failure_content
                 )
 
@@ -494,14 +510,6 @@ class KnowledgeActionHandler(ActionHandler):
         if lesson is not None:
             return lesson
         knowledge_system = self.context.get_system('knowledge_system')
-
-        if not knowledge_system or len(knowledge_system.knowledge_records) == 0:
-            return ActionResult(
-                success=False,
-                emotional_impact=0.0,
-                message="No knowledge to teach"
-            )
-
         target = self.context.get_agent_by_id(action.target_agent)
         if not target:
             return ActionResult(
@@ -510,8 +518,17 @@ class KnowledgeActionHandler(ActionHandler):
                 message="Target agent not found"
             )
 
-        # Pick random knowledge to teach
-        knowledge_id = random.choice(list(knowledge_system.knowledge_records.keys()))
+        # Pass on something you know that they don't. (This picked any record
+        # in the world, known to the teacher or not, so people taught what
+        # they had never learned.)
+        worth = knowledge_system.worth_teaching(agent.id, target.id) if knowledge_system else []
+        if not worth:
+            return ActionResult(
+                success=False,
+                emotional_impact=0.0,
+                message=f"Nothing to teach {target.name}"
+            )
+        knowledge_id = random.choice(worth).id
         teacher_skill = agent.skills.get_skill('teaching')
 
         result = knowledge_system.oral_transmission(
@@ -569,11 +586,15 @@ class KnowledgeActionHandler(ActionHandler):
                 metadata={'action_type': 'write', 'practice': True}
             )
 
-        # Select 1-3 knowledge records to write
-        knowledge_ids = random.sample(
-            list(knowledge_system.knowledge_records.keys()),
-            min(3, len(knowledge_system.knowledge_records))
-        )
+        # Write down 1-3 things you know that nobody has written yet. (This drew
+        # 3 from every record in the world and wrote only those the writer knew:
+        # as the world's knowledge grew, writing nearly always failed, and no
+        # document was ever written.)
+        unwritten = [r.id for r in knowledge_system.unwritten_known_by(agent.id)]
+        if not unwritten:
+            return ActionResult(success=False, emotional_impact=0.0,
+                                message="Everything you know is written down", metadata={'action_type': 'write'})
+        knowledge_ids = random.sample(unwritten, min(3, len(unwritten)))
 
         doc = knowledge_system.agent_writes_document(
             agent.id,

@@ -353,7 +353,7 @@ async def broadcast_updates():
 # the old code: it then finds no ids and nothing opens. The page compares this
 # number and code_changed (below) and says to restart. Raise it when the
 # dashboard starts relying on something new from the server.
-DASHBOARD_API = 14
+DASHBOARD_API = 15
 _CODE_DIRS = ("api", "engine", "world", "agents", "economy", "social", "life")
 
 
@@ -834,6 +834,24 @@ async def get_annals(since_day: Optional[int] = None, before_day: Optional[int] 
         raise HTTPException(status_code=503, detail="Simulation not running")
     from engine.annals import annals_view
     return annals_view(simulation, since_day=since_day, before_day=before_day, days=max(1, min(days, 60)))
+
+
+@app.get("/items")
+async def get_items():
+    """A readable name and a picture for everything people carry or have made
+    (world/items.py): "heat_water" is "heated water"."""
+    if not simulation:
+        raise HTTPException(status_code=503, detail="Simulation not running")
+    from world import items
+    names = set(items.ICONS)
+    engine = getattr(simulation, 'experimentation_engine', None)
+    if engine is not None:
+        names.update(engine.materials)
+        names.update(d.name for d in engine.discoveries.values())
+    for agent in simulation.world.agents:
+        if agent.alive:
+            names.update(agent.inventory.items)
+    return {"items": {n: {"label": items.label(n), "icon": items.icon(n)} for n in sorted(names)}}
 
 
 @app.get("/village")
