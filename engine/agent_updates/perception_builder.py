@@ -635,15 +635,9 @@ class PerceptionBuilder:
             'visibility_range': current_effects.visibility_range
         }
 
-        # Check if agent is in shelter (has building nearby)
-        has_shelter = False
-        for building in self.sim.dynamic_building_system.buildings.values():
-            if building.is_complete and not building.collapsed:
-                dist = ((agent.location.x - building.location[0])**2 +
-                        (agent.location.y - building.location[1])**2)**0.5
-                if dist < 5:  # Within 5 units = sheltered
-                    has_shelter = True
-                    break
+        # Out of the weather: the same test the weather's damage uses
+        from world.weather import sheltered
+        has_shelter = sheltered(agent, self.sim.dynamic_building_system.buildings.values())
 
         weather_info['has_shelter'] = has_shelter
         weather_info['needs_shelter'] = current_effects.shelter_required and not has_shelter

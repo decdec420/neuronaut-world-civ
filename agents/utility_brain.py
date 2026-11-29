@@ -218,6 +218,7 @@ FAITH_PULL = 0.6         # one's own faith, felt more as it fades unpractised
 COMMIT_PULL = 0.8        # carrying on with what one set out to do (x 0.5-1.5 by conscientiousness)
 FAITH_ACTIONS = {"pray", "worship", "perform_ritual"}
 WARNING_PULL = 2.5       # a warned disaster that will reach where one stands: take shelter
+EXPOSURE_PULL = 2.0      # caught out in weather that hurts: take cover, or hunker down (x danger)
 REPAIR_PULL = 1.0        # one's own home in poor repair (x how damaged, x 0.5-1.5 by conscientiousness)
 SEVERITY = {"minor": 0.25, "moderate": 0.5, "major": 0.75, "catastrophic": 1.0}
 NIGHT_REST_PULL = 2.5
@@ -320,7 +321,9 @@ class UtilityBrain:
         the need for roads (and for water closer by); one who has heard a
         disaster is coming its way feels the pull of shelter."""
         if action == "hide":
-            return self._warning_pull(agent)
+            return max(self._warning_pull(agent), self._exposure_pull(agent))
+        if action == "rest":
+            return self._exposure_pull(agent)
         if action == "repair":
             return self._repair_pull(agent)
         if action in FAITH_ACTIONS:
@@ -392,6 +395,22 @@ class UtilityBrain:
             urgency = 1.0 if ticks <= 6 else max(0.3, 1.0 - (ticks - 6) / 30.0)
             best = max(best, WARNING_PULL * SEVERITY.get(d.severity.value, 0.5) * urgency * (0.5 + caution))
         return best
+
+    def _exposure_pull(self, agent) -> float:
+        """Out in a storm, a blizzard or a heat wave with no roof near: the
+        pull to take cover (hide, where a building stands within reach) or to
+        hunker down where it is (rest, which the weather hurts less). More the
+        worse the weather, for a careful agent, and for one already hurt. It
+        reads the weather from its perception, as the LLM brain does."""
+        info = (getattr(agent, "last_perception", None) or {}).get("weather_info") or {}
+        if not info.get("needs_shelter"):
+            return 0.0
+        danger = (info.get("effects") or {}).get("danger_level", 0.0)
+        if danger <= 0:
+            return 0.0
+        caution = 1.0 - agent.personality.get_trait("risk_taking")
+        hurt = 1.0 - max(0.0, min(100.0, agent.health)) / 100.0
+        return EXPOSURE_PULL * danger * (0.5 + caution + hurt)
 
     # -- targets -------------------------------------------------------------
 

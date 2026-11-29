@@ -1,7 +1,8 @@
 """
 Taking shelter (engine/handlers/shelter.py): 'hide' walks to a standing
 building and shelters there, and the rule-based brain weighs a warned
-disaster coming its way (agents/utility_brain.py).
+disaster coming its way and weather that hurts where it stands
+(agents/utility_brain.py).
 
     python3 -m pytest tests/test_shelter.py -q
 """
@@ -100,3 +101,44 @@ def test_a_coming_disaster_pulls_toward_shelter_for_those_it_will_reach():
     # and further off in time, less
     warning["impact_tick"] = sim.world.time.current_tick + 30
     assert brain._warning_pull(near) < careful
+
+
+def _brain(sim):
+    from agents.utility_brain import UtilityBrain
+    return getattr(sim._agent_updater, "utility_brain", None) or UtilityBrain(sim)
+
+
+def test_out_in_a_storm_pulls_toward_cover_or_hunkering_down():
+    """The weather an agent perceives is the weather that hurts it, and the
+    rule brain weighs it: caught out in a storm, taking cover or resting
+    where it stands draws more, the more careful or hurt the agent; under a
+    roof, or in fair weather, nothing."""
+    from world.weather import WeatherType, sheltered
+    sim, roles = make_world()
+    agent = roles["actor"]
+    sim.dynamic_building_system.buildings.clear()
+    brain = _brain(sim)
+    see = sim._perception_builder.build_perceptions
+
+    sim.weather.force_weather(WeatherType.SUNNY)
+    agent.last_perception = see(agent, {})
+    assert brain._exposure_pull(agent) == 0.0
+
+    sim.weather.force_weather(WeatherType.STORMY)
+    agent.last_perception = see(agent, {})
+    assert agent.last_perception["weather_info"]["needs_shelter"]
+    agent.personality.risk_taking = 0.9
+    reckless = brain._exposure_pull(agent)
+    agent.personality.risk_taking = 0.1
+    careful = brain._exposure_pull(agent)
+    assert 0 < reckless < careful
+    assert brain._state_pull(agent, "rest") == careful
+    agent.health = 40.0
+    assert brain._exposure_pull(agent) > careful
+
+    # under a roof: sheltered for the damage and for what it perceives alike
+    _house(sim, agent.location.x + 3, agent.location.y)
+    assert sheltered(agent, sim.dynamic_building_system.buildings.values())
+    agent.last_perception = see(agent, {})
+    assert not agent.last_perception["weather_info"]["needs_shelter"]
+    assert brain._exposure_pull(agent) == 0.0
