@@ -378,6 +378,18 @@ class World:
         self.total_ticks = 0
         self.started_at = datetime.now()
 
+    def living(self) -> List:
+        """The living, in the order of self.agents (which keeps everyone who has
+        ever lived: the register, families and the annals read the dead). For
+        the loops that look around at others every tick: over the whole list,
+        their cost grew with every death. Remade when the tick moves or someone
+        is born; someone who died this tick is still in it, so check alive."""
+        key = (self.time.current_tick, len(self.agents))
+        if getattr(self, '_living_key', None) != key:
+            self._living = [a for a in self.agents if a.alive]
+            self._living_key = key
+        return self._living
+
     def tick(self, delta_time: float = 1.0, weather_effects=None):
         """Advance world state by one tick (with weather effects)"""
         self.time.advance(1)

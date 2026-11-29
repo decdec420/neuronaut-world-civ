@@ -832,6 +832,18 @@ class SimulationEngine:
             self.knowhow = KnowHowLedger(self, active=False)   # saved before know-how: everyone knows all
         # Worlds saved before the dead let go of their land still hold it
         self.lifecycle_manager._release_land()
+        # Worlds saved before the dead were laid to rest kept every dead
+        # person's working mind, and every goal anyone had reached
+        for agent in self.world.agents:
+            if not agent.alive and getattr(agent, 'death_recorded', False):
+                agent.lay_to_rest()
+        from social.relationships import HISTORY_KEPT
+        for rel in self.relationship_manager.relationships.values():
+            del rel.history[:-HISTORY_KEPT]
+        goals = self.strategy_manager
+        if not hasattr(goals, 'goals_completed'):
+            goals.goals_completed = sum(len(g) for g in getattr(goals, 'completed_goals', {}).values())
+            goals.__dict__.pop('completed_goals', None)
         if not hasattr(self, 'annals'):
             # Saved before the annals: they piece its past together at their first look
             from engine.annals import Annals

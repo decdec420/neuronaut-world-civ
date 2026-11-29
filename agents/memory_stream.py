@@ -29,6 +29,7 @@ from typing import FrozenSet, Iterable, List, Optional, Tuple, Union
 TICKS_PER_HOUR = 6
 DECAY_PER_HOUR = 0.995
 MAX_RECORDS = 200
+NOTABLE = 6                # what a person's panel shows, and what the dead keep
 REFLECT_AT = 8.0          # summed importance of new memories that prompts a reflection
 REPEAT_WINDOW = 12        # ticks within which the same thing again is one memory
 
@@ -113,6 +114,19 @@ class MemoryStream:
 
     def recent(self, n: int = 20) -> List[MemoryRecord]:
         return self.records[-n:]
+
+    def notable(self, n: int = NOTABLE) -> List[MemoryRecord]:
+        """What it remembers best lately (a person's panel shows these): its
+        last n memories that mattered (importance 0.4 or more), oldest first,
+        or its last n if none did. The dead keep only these (lay_to_rest)."""
+        return sorted((r for r in self.records if r.importance >= 0.4), key=lambda r: r.tick)[-n:] or self.records[-n:]
+
+    def lay_to_rest(self) -> None:
+        """At death: keep what it remembered best, let the rest go. Nothing
+        recalls a dead person's memories; each kept them at up to 250 records."""
+        self.records = self.notable()
+        self.day_plan = []
+        self.importance_since_reflection = 0.0
 
     def wants_reflection(self) -> bool:
         return self.importance_since_reflection >= REFLECT_AT

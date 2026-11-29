@@ -604,6 +604,20 @@ class Agent:
         state['_had_ai_methods'] = bool(bound)
         return state
 
+    def lay_to_rest(self) -> None:
+        """What the dead keep is their story: who they were, their family, what
+        they knew and what they remembered best (the panel shows those). The
+        working mind of the living goes: hundreds of memories and their last
+        look at the world, ~150 KB a person that nothing reads once they're
+        gone, kept for every death there had ever been (engine/lifecycle_manager.py)."""
+        self.last_perception = {}
+        stream = getattr(self, 'memory_stream', None)
+        if stream is not None:
+            stream.lay_to_rest()
+        memory = getattr(self, 'memory', None)
+        if memory is not None and hasattr(memory, 'lay_to_rest'):
+            memory.lay_to_rest()
+
     def __setstate__(self, state: Dict) -> None:
         had_ai = state.pop('_had_ai_methods', False)
         self.__dict__.update(state)

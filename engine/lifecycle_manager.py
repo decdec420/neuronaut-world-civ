@@ -264,6 +264,6 @@ class LifecycleManager:
             if first_death_ach:
                 logger.info(f"🎆 CIVILIZATION: {first_death_ach.name}")
 
-            # Remove from world (after delay)
-            # In production, would archive agent data
-            # For now, keep in list as dead
+            # The dead stay in the world's list (the register, families and
+            # the annals read them) with their story, not their working mind
+            agent.lay_to_rest()
