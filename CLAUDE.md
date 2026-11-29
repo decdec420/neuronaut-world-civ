@@ -257,7 +257,13 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
 5. **Dawn pacing is a first calibration** (`KnowHow.chance`): with 25, most
    worlds have stone tools, fire and shelter in the first 1-2 weeks, farming
    by day 13-53, writing by day 15-64; knowledge is still lost sometimes
-   (writing on day 85 in seed 1).
+   (writing on day 85 in seed 1). Round 16 trials (6 dawn worlds x 60 days,
+   `scripts/trials.py`): mining in 6/6 (median day 29), writing 5/6 (day
+   20), metalworking 2/6 (days 43, 47), coinage 0/6, so no coins. Nothing
+   blocks it: coinage sparks only for someone who knows both metalworking
+   and writing, while trading or smelting, at 1/8000 a try, and few know
+   both for long before day 60. Whether money should come sooner is a
+   pacing choice; measure on 100-day runs before changing it.
 6. **Far guests can't reach a gathering** (LEAD_TICKS): anyone more than
    ~20 tiles away arrives after the end. Letting them set off in time
    lowered attendance in every test. Measure before trying again.
