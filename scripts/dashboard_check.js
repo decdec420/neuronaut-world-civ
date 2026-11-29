@@ -55,11 +55,23 @@ const RAW_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b
         // A tab nobody could read through, and a page heavy to redraw: show the
         // most telling and fold the rest (Knowledge rendered 151,000 characters)
         if (text.length > MAX_TAB_CHARS) fail(tab.label, `${text.length} characters: too long to read; show the most telling and fold the rest`);
-        // The first thing that promises to open must open
-        const opener = await page.$(`#${tab.id} [data-kind][data-id]`);
-        if (opener && await opener.isVisible()) {
-            const kind = await opener.getAttribute('data-kind');
-            await opener.click();
+        // The first thing that promises to open must open. Panels refresh every
+        // few seconds, so an element can be replaced between finding and
+        // clicking it: find it again and retry rather than fail on the race.
+        let opener = null, kind = null, clicked = false;
+        for (let attempt = 0; attempt < 3 && !clicked; attempt++) {
+            opener = await page.$(`#${tab.id} [data-kind][data-id]`);
+            if (!opener || !(await opener.isVisible().catch(() => false))) { opener = null; break; }
+            try {
+                kind = await opener.getAttribute('data-kind');
+                await opener.click({ timeout: 3000 });
+                clicked = true;
+            } catch (e) {
+                await page.waitForTimeout(400);
+            }
+        }
+        if (opener && !clicked) fail(tab.label, 'something that promises to open could not be clicked');
+        if (clicked) {
             await page.waitForTimeout(1200);
             const body = await page.$eval('#detail-body', el => el.innerText).catch(() => '');
             if (!body || /isn't in the world any more|Could not load|restart it to open/.test(body)) {
