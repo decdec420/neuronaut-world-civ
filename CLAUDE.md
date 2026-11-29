@@ -23,6 +23,11 @@ charge. The world provides capabilities; what happens is up to them.
 - **The LLM brain is where real autonomy lives.** The rule-based brain is a
   fallback. Prefer changes that give the LLM brain the full menu and better
   information about its world.
+- **Refuse only what can't happen, never what seems unwise or odd.** The
+  world says no when something is impossible (no materials, no know-how,
+  water isn't walkable); it doesn't add conditions on choices. A rule that
+  founding a government takes followers was taken out: a government of
+  one is odd, and it's theirs to found.
 - **Measure emergence, don't target it.** `sim_check.py` may count governments,
   religions, inventions, births, etc. Zero is a valid result, as long as
   those things were possible and nobody chose them.
@@ -275,15 +280,14 @@ wildfire. Round 7 started worlds at the dawn of time (`world/knowhow.py`).
    a partner eased belonging too (settlers 44 -> 47). Still separate: the
    materials era (Tech tab, below the know-how age) comes from experiments
    and decides which experiments are tried (`engine/handlers/knowledge.py`).
-   Governments: an agent joins the government of someone it likes; until
-   Round 17 it founded its own when it liked nobody in one, which on day 1
-   is everyone (9-11 governments, all founded on day 1, most of 1-5 people,
-   some a government of one with laws of its own). Founding now takes two
-   people outside any government who like the founder (0.3), and the last
-   living citizen of a government can join one where someone they like is
-   (theirs ends, its laws lapse). Dawn seed 1, day 28: 11 governments ->
-   5 ([15, 7, 5, 3, 2]); 8 dawn seeds 77 -> 46. Most still form on day 1:
-   a day together is enough for liking 0.3.
+   Governments: an agent joins the government of someone it likes and
+   founds its own when it likes nobody in one, which on day 1 is everyone
+   (9-11 governments, all founded on day 1, most of 1-5 people, some a
+   government of one with laws of its own). That is their choice: a rule
+   that founding takes two followers was tried in Round 17 and taken out
+   (it restricted what agents may do). Since Round 17 the last living
+   citizen of a government can join one where someone they like is
+   (theirs ends, its laws lapse); before, nobody could ever leave one.
 8. **Buildings wear only by disasters** (each hit takes half a building's
    condition) and, since Round 10, can be mended (`engine/handlers/repair.py`;
    a damaged home pulls its people, `_repair_pull`). 16 settlers seeds x 4000

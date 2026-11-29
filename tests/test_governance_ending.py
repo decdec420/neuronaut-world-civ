@@ -1,11 +1,12 @@
 """
-Founding a government takes people who'd follow (engine/handlers/governance.py
-FOLLOW_LIKING, MIN_FOLLOWERS). On day 1 of a dawn world nobody knew anybody,
-so every agent who chose to govern founded a government of one: ten on days
-1-2, none after, three of them still one person with laws of their own on
-day 60. Joining someone you like is unchanged.
+Governments: anyone may found one, alone if they like (no rule asks for
+followers: that was tried and taken out, agents are free); the last living
+citizen of a government can join the government of someone they like, and
+theirs ends and its laws lapse (engine/handlers/governance.py,
+world/governance.py agent_leaves_for). The panel and the Chronicle say how
+it ended.
 
-    python3 -m pytest tests/test_governance_founding.py -q
+    python3 -m pytest tests/test_governance_ending.py -q
 """
 
 import os
@@ -22,54 +23,21 @@ def _govern(sim):
     return sim._handler_registry.get_handler(ActionType.GOVERN)
 
 
-def _set_liking(sim, who, strength):
-    for rel in sim.relationship_manager.get_agent_relationships(who.id):
-        rel.strength = strength
-
-
-def test_nobody_founds_a_government_of_one():
+def test_anyone_may_found_a_government_even_alone():
+    """Founding is the agent's own choice: someone nobody knows can still
+    found one (a guard against gating it again)."""
     from agents.agent import Action, ActionType
     with quiet():
         sim, roles = make_world()
     loner = roles["neighbour"]
-    _set_liking(sim, loner, 0.1)                 # knows people, but not well
-    ok, why = _govern(sim).validate(loner, Action(ActionType.GOVERN))
-    assert not ok and "Nobody would follow" in why
-    assert not sim.governance_manager.governments
-
-
-def test_people_who_like_you_make_founding_possible():
-    from agents.agent import Action, ActionType
-    with quiet():
-        sim, roles = make_world()
-    founder = roles["actor"]                      # liked by partner, neighbour and the sick one
+    for rel in list(sim.relationship_manager.get_agent_relationships(loner.id)):
+        rel.strength = 0.0                       # likes nobody, liked by nobody
     handler = _govern(sim)
-    assert len(handler._would_follow(founder)) >= 2
-    assert handler.validate(founder, Action(ActionType.GOVERN))[0]
+    assert handler.validate(loner, Action(ActionType.GOVERN))[0]
     with quiet():
-        result = handler.execute(founder, Action(ActionType.GOVERN))
+        result = handler.execute(loner, Action(ActionType.GOVERN))
     assert result.success and result.metadata.get("founded")
-    # Those who follow are free to join: liking the founder draws them in
-    follower = roles["neighbour"]
-    _set_liking(sim, follower, 0.1)               # no followers of their own
-    assert handler.validate(follower, Action(ActionType.GOVERN))[0]
-    with quiet():
-        joined = handler.execute(follower, Action(ActionType.GOVERN))
-    assert joined.metadata.get("joined") and joined.metadata["government_id"] == result.metadata["government_id"]
-
-
-def test_followers_already_governed_dont_count():
-    with quiet():
-        sim, roles = make_world()
-    from world.governance import GovernmentType
-    handler = _govern(sim)
-    founder = roles["actor"]
-    before = handler._would_follow(founder)
-    gov = sim.governance_manager.agent_forms_government(roles["partner"].id, "Elsewhere", GovernmentType.COUNCIL)
-    sim.governance_manager.agent_joins_government(roles["neighbour"].id, gov.id)
-    after = handler._would_follow(founder)
-    assert roles["partner"].id in before and roles["partner"].id not in after
-    assert roles["neighbour"].id not in after
+    assert sim.governance_manager.get_agent_government(loner.id).citizens == {loner.id}
 
 
 def test_the_last_of_a_government_joins_someone_they_like_and_it_ends():

@@ -31,25 +31,16 @@ logger = logging.getLogger(__name__)
 # people. The proposer picks the one it has suffered from most.
 BANNABLE = ("fight", "gamble", "trade", "claim_territory")
 
-# A government is more than its founder: founding one takes people outside any
-# government who like the founder this much (relationship strength) and would
-# follow. On day 1 of a dawn world nobody knows anybody, and every agent who
-# chose to govern founded a government of one: ten on days 1-2, none after
-# in 60 days, three of them still one person with laws of their own.
-FOLLOW_LIKING = 0.3
-MIN_FOLLOWERS = 2
-
 
 class GovernanceHandler(ActionHandler):
     """Governments, laws and votes.
 
     GOVERN  - take part in governing: an agent outside any government joins
               the one its best-liked acquaintance belongs to, or founds one if
-              it knows nobody in one and at least MIN_FOLLOWERS people outside
-              any government like it enough to follow; the last living
-              citizen of a government joins the government of someone it
-              likes (and its own ends); a leader exercises leadership; during
-              an open election a citizen stands as a candidate.
+              it knows nobody in one; the last living citizen of a
+              government joins the government of someone it likes (and its
+              own ends); a leader exercises leadership; during an open
+              election a citizen stands as a candidate.
     MAKE_LAW - propose a law in your government (if its rules let you). It
               bans an action: the one named in the parameters/details, or the
               one the proposer has suffered from most.
@@ -80,23 +71,6 @@ class GovernanceHandler(ActionHandler):
                 if liking > best_liking:
                     best, best_liking = gov, liking
         return best
-
-    def _would_follow(self, agent) -> list:
-        """Living people in no government who like this agent enough to
-        follow it, in id order."""
-        gm = self.context.get_system('governance_manager')
-        rm = self.context.get_system('relationship_manager')
-        living = {a.id for a in self.context.world.living() if a.alive}
-        governed = set()
-        for gov in gm.governments.values():
-            if getattr(gov, 'active', True):
-                governed |= gov.citizens
-        out = []
-        for rel in rm.get_agent_relationships(agent.id):
-            other = rel.agent_b if rel.agent_a == agent.id else rel.agent_a
-            if other in living and other not in governed and self._liking(other, agent.id) >= FOLLOW_LIKING:
-                out.append(other)
-        return sorted(out)
 
     def _vote_target(self, agent):
         """('election', election) or ('law', law) the agent can vote on now."""
@@ -138,10 +112,6 @@ class GovernanceHandler(ActionHandler):
             params = action.parameters or {}
             if not params.get('vote_target') and self._vote_target(agent) is None:
                 return False, "Nothing to vote on"
-        if action.action_type == ActionType.GOVERN and gm.get_agent_government(agent.id) is None \
-                and self._government_to_join(agent) is None \
-                and len(self._would_follow(agent)) < MIN_FOLLOWERS:
-            return False, "Nobody would follow them yet: a government needs people who'd join it"
         return True, ""
 
     # -- actions -----------------------------------------------------------------
