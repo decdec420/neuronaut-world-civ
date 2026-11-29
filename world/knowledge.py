@@ -181,6 +181,7 @@ class KnowledgeSystem:
         self.documents: Dict[str, WrittenDocument] = {}
         self.libraries: Dict[str, Library] = {}
         self.teaching_sessions: List[TeachingSession] = []
+        self.lost_with_the_dead = 0     # records whose every knower died, never written down
 
     # ==========================================================================
     # KNOWLEDGE CREATION
@@ -193,7 +194,13 @@ class KnowledgeSystem:
         name: str,
         content: Union[str, Dict, Any]
     ) -> KnowledgeRecord:
-        """Agent creates new knowledge"""
+        """Agent creates new knowledge. Working out the same thing again (the
+        same lesson from the same failure, gathering wood once more) is what it
+        already knew, not a new record: a third of a 60-day world's records were
+        such repeats."""
+        same = self._same_knowledge(agent_id, knowledge_type, name, content)
+        if same is not None:
+            return same
 
         record = KnowledgeRecord(
             id=str(new_uuid()),
@@ -209,6 +216,53 @@ class KnowledgeSystem:
 
         self.knowledge_records[record.id] = record
         return record
+
+    @staticmethod
+    def _what_it_is(knowledge_type: str, name: str, content) -> tuple:
+        """Two records are the same knowledge when their kind and name match;
+        a recipe is also its route (the same thing can be made another way)."""
+        if knowledge_type == 'recipe' and isinstance(content, dict):
+            inputs = content.get('inputs') or {}
+            return (knowledge_type, name, repr(sorted(inputs.items()) if isinstance(inputs, dict) else inputs),
+                    str(content.get('method')))
+        return (knowledge_type, name)
+
+    def _same_knowledge(self, agent_id: str, knowledge_type: str, name: str, content) -> Optional[KnowledgeRecord]:
+        what = self._what_it_is(knowledge_type, name, content)
+        for record in self.knowledge_records.values():
+            if (record.original_author == agent_id and agent_id in record.known_by
+                    and self._what_it_is(record.knowledge_type, record.name, record.original_content) == what):
+                return record
+        return None
+
+    def known_by_agent(self, agent_id: str) -> List[KnowledgeRecord]:
+        """What this person knows, in the order it came into the world."""
+        return [r for r in self.knowledge_records.values() if agent_id in r.known_by]
+
+    def worth_teaching(self, teacher_id: str, pupil_id: str) -> List[KnowledgeRecord]:
+        """What the teacher knows and the pupil doesn't."""
+        return [r for r in self.knowledge_records.values()
+                if teacher_id in r.known_by and pupil_id not in r.known_by]
+
+    def can_teach(self, teacher_id: str, pupil_id: str) -> bool:
+        return any(teacher_id in r.known_by and pupil_id not in r.known_by
+                   for r in self.knowledge_records.values())
+
+    def written_down(self) -> Set[str]:
+        return {kid for doc in self.documents.values() for kid in doc.knowledge_ids}
+
+    def forget_the_dead(self, is_alive) -> int:
+        """Knowledge lives in people and in writing. What the last person who
+        knew it took with them, never written down, is lost (nearly half the
+        records of a 60-day world were known only to the dead, and the store
+        grew for ever). Returns how many were lost."""
+        written = self.written_down()
+        lost = [kid for kid, r in self.knowledge_records.items()
+                if kid not in written and not any(is_alive(a) for a in r.known_by)]
+        for kid in lost:
+            del self.knowledge_records[kid]
+        self.lost_with_the_dead = getattr(self, 'lost_with_the_dead', 0) + len(lost)
+        return len(lost)
 
     # ==========================================================================
     # ORAL TRANSMISSION
@@ -607,6 +661,7 @@ class KnowledgeSystem:
             "total_documents": len(self.documents),
             "total_libraries": len(self.libraries),
             "teaching_sessions": len(self.teaching_sessions),
+            "lost_with_the_dead": getattr(self, 'lost_with_the_dead', 0),
             "literacy_rate": (
                 written_knowledge / len(self.knowledge_records)
                 if len(self.knowledge_records) > 0
