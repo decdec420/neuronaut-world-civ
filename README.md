@@ -115,6 +115,25 @@ with a village that knows everything and carries supplies.
 and picks it up where it left off when it starts again, so you can stop and
 come back. Start it with `RESUME=new` (or press 🔄 Reset World) for a new one.
 
+**Scenarios: what happens if...** Drop two (or more) societies on an island
+and see what they become over hundreds of years (a world day is a year of a
+life). Each society lands at its own end of the island with its own people,
+leanings, government and laws (a tax rate, say), faith and know-how. That is
+all that is set; everything after is theirs. The World View shows each side's
+people, births, deaths, governments, faiths, homes and how they have mixed,
+year by year. In the dashboard: 💾 Save/Load, **Begin a Scenario** (the world
+running now is saved first). Or from the command line:
+
+```bash
+SCENARIO=two_ways RESUME=new python main.py                  # begin one in the server
+python3 scripts/make_world.py --scenario two_ways --days 300  # or run 300 years headless, then start the server to open it
+```
+
+Shipped: `two_ways` (a strongman with 20% taxes and a faith, against a
+democracy with 50% taxes and none), `faith_and_reason`, `fire_and_none` (one
+side starts knowing fire and stone tools) and `lone_band`. Write your own in
+`scenarios/*.json` (copy one; `world/scenarios.py` lists every field).
+
 ## Running It for Real
 
 ### With Docker
@@ -146,6 +165,7 @@ All settings are environment variables (or a `.env` file; see `.env.example`).
 | `SAVE_DIR` | `save_states` | Where saves go (relative to the repository). |
 | `AUTOSAVE_EVERY` / `AUTOSAVE_KEEP` | `1000` / `3` | Autosave every N ticks (0 = off), keeping the newest few. Autosaves show in Save/Load. The world is also saved when the server stops (not when this is 0). |
 | `RESUME` | `last` | `last`: when the server starts, carry on the newest saved world in which someone is alive. `new`: begin a new world. |
+| `SCENARIO` | unset | Begin new worlds from `scenarios/<name>.json`: societies on an island (see Scenarios above). |
 | `LOG_LEVEL` | `INFO` | `DEBUG` logs every action. |
 | `USE_LLM_DECISIONS` | `true` | Let agents think with a model (Ollama or an API key; see `.env.example`). Without one they use the rule-based brain. |
 

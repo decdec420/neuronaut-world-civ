@@ -146,8 +146,10 @@ class FamilyHandler(ActionHandler):
         # A technical limit for performance (MAX_POPULATION), not a rule of the world
         config = self.context.get_system('config')
         living = sum(1 + a.is_pregnant for a in self.context.world.agents if a.alive)
-        if config is not None and living >= config.max_population:
-            return False, f"The world is at its population limit ({config.max_population}, a technical cap)"
+        scenario = getattr(self.context._engine, 'scenario', None) or {}
+        cap = scenario.get('max_population') or (config.max_population if config is not None else None)
+        if cap is not None and living >= cap:
+            return False, f"The world is at its population limit ({cap}, a technical cap)"
         return True, ""
 
     # -- actions -----------------------------------------------------------------

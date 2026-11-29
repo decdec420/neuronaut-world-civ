@@ -105,6 +105,7 @@ open and doesn't. CI runs both (5-day audit) on every push.
 | Histories | governments, faiths keep `history` (`note()` in `world/governance.py`, `world/religion.py`); know-how keeps `ledger.log`; read back as sentences in `engine/details.py` |
 | Annals (the Chronicle tab) | `engine/annals.py`: once an hour, writes down what changed (births, deaths, couples, know-how, governments, faiths, disasters, buildings, taxes...) into day records, saved with the world; `GET /annals`, `GET /annals/people` (everyone who has lived), `GET /village` (the landing page: the village now and its latest); a person's "Their life" in `engine/details.py` |
 | Starting and stopping | `api/server.py` `_start_world` (RESUME: carry on the newest playable save) and `_save_on_stop` |
+| Scenarios | `world/scenarios.py` (files in `scenarios/`: societies with people, landing, leanings, government and taxes, faith, know-how; the island map in `WorldMap._generate_island`); `engine/world_initializer.py` `_initialize_scenario`; `engine/scenario_view.py` → `GET /scenario`, `GET /scenarios`, `POST /scenarios/start`; the board on World View |
 | Things people carry | `world/items.py`: `label` (readable names: "heat_water" is "heated water"), `icon`, `uses` (each through a real action); `GET /items` (names and pictures for the page), `GET /details/item/{name}` |
 
 ## Gotchas (each one caused real bugs)
@@ -178,6 +179,12 @@ open and doesn't. CI runs both (5-day audit) on every push.
   counted; caps on logs nothing reads back. Loops that look around at
   others each tick use `world.living()`, not `world.agents` (everyone who
   ever lived). Measure with `python3 scripts/world_audit.py --days 100`.
+- **A scenario sets starting conditions, never outcomes.** Societies arrive
+  with leanings, a government, laws, a faith and know-how; nothing after
+  landing may favour one (no "the faithful convert more"). `agent.society` is
+  lineage (a child takes its mother's); government and faith are whatever
+  people choose later. A world without a scenario must stay identical
+  (`sim_check` numbers unchanged).
 - **Item names are for the code; show `items.label(name)`** (and
   `itemLabel`/`itemIcon` on the page). Never `name.replace('_', ' ')`:
   experiments make names like `mixture_of_heat_water_and_clay`.

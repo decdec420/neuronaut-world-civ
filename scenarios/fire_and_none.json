@@ -1,0 +1,13 @@
+{
+  "name": "Fire and None",
+  "about": "Two bands alike in every way but one: the Ember Folk already know fire and stone tools; the Shore Folk know nothing yet. Does a head start last, spread, or fade?",
+  "start": "dawn",
+  "map": "island",
+  "max_population": 100,
+  "societies": [
+    {"name": "Ember Folk", "color": "#f97316", "people": 25, "landing": "west",
+     "about": "They know how to make fire and stone tools.", "knows": ["fire", "stone_tools"]},
+    {"name": "Shore Folk", "color": "#06b6d4", "people": 25, "landing": "east",
+     "about": "They know only what comes with being human."}
+  ]
+}

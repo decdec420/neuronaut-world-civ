@@ -438,6 +438,10 @@ def _roman(n: int) -> str:
 class Agent:
     """Autonomous agent with psychology and agency"""
 
+    # The society whose people they are, in a world begun from a scenario
+    # (world/scenarios.py); None otherwise. Children take their mother's.
+    society: Optional[str] = None
+
     def __init__(
         self,
         agent_id: Optional[str] = None,
@@ -1387,6 +1391,7 @@ class Agent:
             'emotions': {emotion.value: intensity.intensity for emotion, intensity in self.emotions.emotions.items()},
             'skills': {name: skill.level for name, skill in self.skills.skills.items()},
             'inventory': {'items': self.inventory.items, 'capacity': self.inventory.capacity, 'total': self.inventory.get_total_items()},
+            'society': self.society,
             # Enhanced memory handling - support both MemorySystem and simple memory list
             'memories': self._serialize_memories(),
             # PURPOSEFUL ACTION DATA - Creates empire builders!

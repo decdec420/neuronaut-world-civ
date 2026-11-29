@@ -206,11 +206,12 @@ def _drop_websocket(ws: WebSocket) -> None:
 world_origin: Dict = {"kind": "new"}
 
 
-def _new_world() -> SimulationEngine:
+def _new_world(scenario: Optional[str] = None) -> SimulationEngine:
     """A world at its beginning (WORLD_SEED, if set, makes it the same one
-    every time), with NUM_AGENTS people, half of each sex."""
+    every time), with NUM_AGENTS people, half of each sex; or begun from a
+    scenario (SCENARIO, or the one named: world/scenarios.py)."""
     _seed_world()
-    sim = SimulationEngine(world_width=100, world_height=100)
+    sim = SimulationEngine(world_width=100, world_height=100, scenario=scenario)
     sim.initialize_world(num_agents=load_config().num_agents)
     return sim
 
@@ -353,7 +354,7 @@ async def broadcast_updates():
 # the old code: it then finds no ids and nothing opens. The page compares this
 # number and code_changed (below) and says to restart. Raise it when the
 # dashboard starts relying on something new from the server.
-DASHBOARD_API = 15
+DASHBOARD_API = 16
 _CODE_DIRS = ("api", "engine", "world", "agents", "economy", "social", "life")
 
 
@@ -852,6 +853,54 @@ async def get_items():
         if agent.alive:
             names.update(agent.inventory.items)
     return {"items": {n: {"label": items.label(n), "icon": items.icon(n)} for n in sorted(names)}}
+
+
+@app.get("/scenario")
+async def get_scenario():
+    """How each society of the scenario this world began from is doing
+    (engine/scenario_view.py); {"active": false} for a world without one."""
+    if not simulation:
+        raise HTTPException(status_code=503, detail="Simulation not running")
+    from engine.scenario_view import scenario_view
+    return scenario_view(simulation)
+
+
+@app.get("/scenarios")
+async def get_scenarios():
+    """The scenarios a new world can begin from (scenarios/*.json)."""
+    from engine.scenario_view import scenarios_list
+    return {"scenarios": scenarios_list()}
+
+
+class ScenarioRequest(BaseModel):
+    scenario: str
+
+
+@app.post("/scenarios/start")
+@limiter.limit("2/minute")
+async def start_scenario(request: Request, body: ScenarioRequest):
+    """Set the running world aside (saved, so it can be loaded again) and
+    begin a new one from a scenario."""
+    global simulation, simulation_task, world_origin
+    from world import scenarios
+    try:
+        scenarios.load(body.scenario)
+    except scenarios.ScenarioError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    set_aside = None
+    if simulation is not None and any(a.alive for a in simulation.world.agents):
+        day = simulation.world.time.current_tick // 144 + 1
+        set_aside = f"Set aside on day {day}"
+        try:
+            save_manager.create_save(set_aside, simulation.persistence.create_snapshot(), simulation=simulation)
+        except OSError:
+            logger.exception("Couldn't save the world being set aside")
+            raise HTTPException(status_code=500, detail="Couldn't save the running world, so it was left running")
+    await _stop_world()
+    simulation = _new_world(body.scenario)
+    world_origin = {"kind": "scenario", "scenario": simulation.scenario["name"], "tick": 0}
+    simulation_task = asyncio.create_task(simulation.run())
+    return {"success": True, "scenario": simulation.scenario["name"], "set_aside": set_aside}
 
 
 @app.get("/village")

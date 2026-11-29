@@ -1,0 +1,28 @@
+{
+  "name": "Faith and Reason",
+  "about": "The Faithful arrive under priests, devoted to one faith; the Curious arrive as a council, without faith, rational and open. Do they keep apart, convert each other, or become one people?",
+  "start": "dawn",
+  "map": "island",
+  "max_population": 100,
+  "societies": [
+    {
+      "name": "The Faithful",
+      "color": "#f59e0b",
+      "people": 25,
+      "landing": "west",
+      "about": "Ruled by their faith; caring and conscientious.",
+      "leanings": {"empathy": 0.7, "conscientiousness": 0.7, "rationality": 0.35},
+      "government": {"type": "theocracy", "name": "The Temple"},
+      "faith": {"type": "monotheism", "name": "The One Light"}
+    },
+    {
+      "name": "The Curious",
+      "color": "#10b981",
+      "people": 25,
+      "landing": "east",
+      "about": "A council and no faith; rational, open and creative.",
+      "leanings": {"rationality": 0.75, "openness": 0.75, "creativity": 0.65},
+      "government": {"type": "council", "name": "The Circle"}
+    }
+  ]
+}

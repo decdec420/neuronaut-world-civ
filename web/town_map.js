@@ -1206,8 +1206,14 @@
         const img = sprite(s.look, dir, frame);
         const w = SPRITE_W * sc, h = SPRITE_H * sc;
         const bob = !p.moving && Math.floor((now + hash(a.id) % 1000) / 700) % 2 ? 0.5 : 0;
-        g.fillStyle = 'rgba(0,0,0,0.25)';
-        g.beginPath(); g.ellipse(x, y, 5 * sc, 2 * sc, 0, 0, Math.PI * 2); g.fill();
+        // In a scenario, each society stands on a ring of its colour
+        const people = a.society && window.__societyColors ? window.__societyColors[a.society] : null;
+        g.fillStyle = people ? people + 'aa' : 'rgba(0,0,0,0.25)';
+        g.beginPath(); g.ellipse(x, y, (people ? 6 : 5) * sc, (people ? 2.6 : 2) * sc, 0, 0, Math.PI * 2); g.fill();
+        if (people) {
+            g.strokeStyle = people; g.lineWidth = 1;
+            g.beginPath(); g.ellipse(x, y, 6.5 * sc, 2.9 * sc, 0, 0, Math.PI * 2); g.stroke();
+        }
         g.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 1 + bob), w, h);
         if (T.followId === a.id) {
             g.strokeStyle = 'rgba(253,230,138,0.9)'; g.lineWidth = 1;
@@ -1267,8 +1273,12 @@
             g.fillStyle = b.complete ? '#b5473a' : '#e0a33a';
             g.fillRect(x + b.x * k - 1.5 * d, y + b.y * k - 1.5 * d, 3 * d, 3 * d);
         });
-        g.fillStyle = '#ffffff';
-        (data.agents || []).forEach(a => { if (a.alive !== false) g.fillRect(x + a.location.x * k - d, y + a.location.y * k - d, 2 * d, 2 * d); });
+        const colours = window.__societyColors || {};
+        (data.agents || []).forEach(a => {
+            if (a.alive === false) return;
+            g.fillStyle = colours[a.society] || '#ffffff';
+            g.fillRect(x + a.location.x * k - d, y + a.location.y * k - d, 2 * d, 2 * d);
+        });
         const [vx0, vy0] = toWorld(0, 0), [vx1, vy1] = toWorld(T.W, T.H);
         g.strokeStyle = '#fde68a'; g.lineWidth = 1.5 * d;
         g.strokeRect(x + clamp(vx0 / TILE, 0, 100) * k, y + clamp(vy0 / TILE, 0, 100) * k,

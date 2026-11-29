@@ -60,6 +60,8 @@ class LifecycleManager:
         child.mother_id = mother.id
         child.father_id = father.id if father else None
         child.generation = 1 + max(getattr(mother, 'generation', 1), getattr(father, 'generation', 1) if father else 0)
+        # In a scenario, a child is of its mother's people (world/scenarios.py)
+        child.society = mother.society or (father.society if father else None)
         # Born knowing only what comes with being human; it learns from the
         # people around it (world/knowhow.py). In a settlers' world, everything.
         ledger = getattr(self.sim, 'knowhow', None)

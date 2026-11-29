@@ -160,7 +160,15 @@ class Annals:
         self.started_tick = tick
         self._actions_at_dawn = Counter(getattr(sim, 'action_successes', {}))
         founders = [a for a in sim.world.agents if not (a.mother_id or a.father_id)]
-        if tick < TICKS_PER_DAY:
+        scenario = getattr(sim, 'scenario', None)
+        if tick < TICKS_PER_DAY and scenario:
+            # A scenario: each society comes ashore (world/scenarios.py)
+            for society in scenario.get('societies', []):
+                people = [a for a in founders if getattr(a, 'society', None) == society['name']]
+                where = society['landing'] if isinstance(society['landing'], str) else "where they chose"
+                self.add(0, 'began', f"The {society['name']} came ashore in the {where}, {len(people)} of them"
+                         + (f": {society['about']}" if society.get('about') else ""), people)
+        elif tick < TICKS_PER_DAY:
             dawn = getattr(getattr(sim, 'knowhow', None), 'active', False)
             self.add(0, 'began', (f"{len(founders)} people woke at the dawn of time, knowing only what comes "
                                   f"with being human" if dawn else
@@ -579,6 +587,9 @@ def village_now(sim, age: Optional[str] = None) -> Dict:
         "governments": sum(1 for g in gm.governments.values() if getattr(g, 'active', True)) if gm else 0,
         "faiths": sum(1 for f in religion.religions.values() if f.followers) if religion else 0,
         "season": getattr(sim.world.time, 'season', None),
+        # In a scenario, each society's people (world/scenarios.py)
+        "societies": dict(Counter(getattr(a, 'society', None) for a in alive if getattr(a, 'society', None)))
+        if getattr(sim, 'scenario', None) else None,
     }
 
 

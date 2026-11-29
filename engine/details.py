@@ -101,6 +101,8 @@ def agent(sim, agent_id: str) -> Optional[Dict]:
         summary = f"{a.name} died {death_words(getattr(a, 'death_cause', None))} at {a.age}."
 
     facts = [_fact("Age", f"{a.age}, {a.life_stage}"), _fact("Generation", getattr(a, 'generation', 1))]
+    if getattr(a, 'society', None):
+        facts.append(_fact("People", a.society))          # a world begun from a scenario
     if a.alive:
         facts += [_fact("Health", f"{a.health:.0f}"), _fact("Energy", f"{a.energy:.0f}")]
     if story['partner']:
